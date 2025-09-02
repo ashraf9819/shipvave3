@@ -3,8 +3,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserLayout } from "@/components/user-layout";
-import { DollarSign, Star, TrendingUp, Landmark, Gem, Rocket, Briefcase, Target, Sparkles, HandCoins, ReceiptText, Award, Users, Heart, Info } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DollarSign, Star, TrendingUp, Landmark, Award, Users, Heart, Info, ReceiptText, Sparkles, HandCoins, Rocket, Briefcase, Target } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -13,8 +12,11 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AdsBanner } from "@/components/ads-banner";
+import { auth, db } from "@/lib/firebase";
+import { onValue, ref, update } from "firebase/database";
 
 interface UserData {
+    id?: string;
     investWallet?: string;
     monthlyIncome?: string;
     totalIncome?: string;
@@ -23,13 +25,12 @@ interface UserData {
     oneYearIncome?: string;
     bonusSubscription?: string;
     name?: string;
-    id?: string;
     createdAt?: string;
     subscriptionEndDate?: string;
     subscriptionFeeDeducted?: boolean;
 }
 
-const StatCard = ({ title, value, icon: Icon, isLoading, className, valueClassName, children, tooltip, subscriptionInfo }: { title: string; value?: string; icon: React.ElementType; isLoading?: boolean; className?: string, valueClassName?: string, children?: React.ReactNode, tooltip?: string, subscriptionInfo?: boolean }) => (
+const StatCard = ({ title, value, icon: Icon, isLoading, className, children, tooltip, subscriptionInfo }: { title: string; value?: string; icon: React.ElementType; isLoading?: boolean; className?: string, children?: React.ReactNode, tooltip?: string, subscriptionInfo?: boolean }) => (
     <Card className={cn("bg-card/80 backdrop-blur-sm shadow-lg rounded-2xl border-border", className)}>
       <CardContent className="pt-6">
         <div className="flex items-center gap-4">
@@ -79,7 +80,7 @@ const StatCard = ({ title, value, icon: Icon, isLoading, className, valueClassNa
                     )}
                 </div>
                 {isLoading ? <Skeleton className="h-8 w-24 mt-1" /> : (
-                    children || <p className={cn("text-2xl font-bold mt-1 text-foreground", valueClassName)}>{value}</p>
+                    children || <p className="text-2xl font-bold mt-1 text-foreground">{value}</p>
                 )}
             </div>
         </div>
@@ -90,12 +91,7 @@ const StatCard = ({ title, value, icon: Icon, isLoading, className, valueClassNa
 const SubscriptionTimer = ({ expiryDate }: { expiryDate: Date }) => {
     const calculateTimeLeft = () => {
         const difference = +expiryDate - +new Date();
-        let timeLeft = {
-            days: 0,
-            hours: 0,
-            minutes: 0,
-            seconds: 0,
-        };
+        let timeLeft = { days: 0, hours: 0, minutes: 0, seconds: 0 };
 
         if (difference > 0) {
             timeLeft = {
@@ -114,7 +110,6 @@ const SubscriptionTimer = ({ expiryDate }: { expiryDate: Date }) => {
         const timer = setTimeout(() => {
             setTimeLeft(calculateTimeLeft());
         }, 1000);
-
         return () => clearTimeout(timer);
     });
 
@@ -143,9 +138,7 @@ export default function DashboardPage() {
 
     const formattedUserName = (name: string) => {
         if (!name) return 'User';
-        const firstLetter = name.charAt(0).toUpperCase();
-        const rest = name.slice(1);
-        return `${firstLetter}${rest}`;
+        return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
     }
     
     const getSubscriptionStatus = (user: UserData) => {
@@ -168,63 +161,39 @@ export default function DashboardPage() {
     };
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const loggedInUser: UserData = JSON.parse(storedUser);
-            // Fetch the latest user data from the full list to get updates from admin
-            const allUsers: UserData[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-            let latestUserData = allUsers.find((u: any) => u.id === loggedInUser.id) || loggedInUser;
-            
-            // --- Subscription Fee Deduction Logic ---
-            const { isActive } = getSubscriptionStatus(latestUserData);
-            if (!isActive && !latestUserData.subscriptionFeeDeducted) {
-                const investWalletStr = latestUserData.investWallet?.replace('$', '') || '0';
-                let investWalletBalance = parseFloat(investWalletStr);
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+            const userRef = ref(db, `users/${currentUser.uid}`);
+            const unsubscribe = onValue(userRef, (snapshot) => {
+                const latestUserData: UserData = snapshot.val();
+                if (latestUserData) {
+                    const { isActive } = getSubscriptionStatus(latestUserData);
+                    if (!isActive && !latestUserData.subscriptionFeeDeducted) {
+                        const investWalletStr = latestUserData.investWallet?.replace('$', '') || '0';
+                        let investWalletBalance = parseFloat(investWalletStr);
 
-                if (investWalletBalance >= 99) {
-                    investWalletBalance -= 99;
-                    latestUserData.investWallet = `$${investWalletBalance.toFixed(2)}`;
-                    latestUserData.subscriptionFeeDeducted = true; // Mark as deducted
-
-                    // Update localStorage for logged-in user
-                    localStorage.setItem('next-trade-logged-in-user', JSON.stringify(latestUserData));
-
-                    // Update user in the main user list
-                    const userIndex = allUsers.findIndex(u => u.id === latestUserData.id);
-                    if (userIndex !== -1) {
-                        allUsers[userIndex] = latestUserData;
-                        localStorage.setItem('next-trade-users', JSON.stringify(allUsers));
+                        if (investWalletBalance >= 99) {
+                            investWalletBalance -= 99;
+                            const updates: Partial<UserData> = {
+                                investWallet: `$${investWalletBalance.toFixed(2)}`,
+                                subscriptionFeeDeducted: true,
+                            };
+                            update(userRef, updates).then(() => {
+                                toast({ title: "Subscription Fee Deducted", description: "$99 has been deducted from your Invest Wallet for renewal." });
+                            });
+                        } else {
+                            toast({ variant: "destructive", title: "Subscription Fee Due", description: "Your subscription has expired. Please add funds to renew." });
+                        }
                     }
-                    
-                    toast({
-                        title: "Subscription Fee Deducted",
-                        description: "$99 has been deducted from your Invest Wallet for your subscription renewal.",
-                    });
-                } else {
-                    toast({
-                        variant: "destructive",
-                        title: "Subscription Fee Due",
-                        description: "Your subscription has expired. Please add funds to your Invest Wallet to renew.",
-                    });
+                    setUserData({ id: currentUser.uid, ...latestUserData });
                 }
-            }
-
-            setUserData(latestUserData);
-        } else {
-            // Fallback for when no user is logged in, or direct access
-            const storedUsers = localStorage.getItem('next-trade-users');
-            if (storedUsers) {
-                const users = JSON.parse(storedUsers);
-                if (users.length > 0) {
-                    setUserData(users[users.length - 1]);
-                }
-            }
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
         }
-        setIsLoading(false);
     }, [toast]);
     
     const { isActive: isSubscriptionActive, expiryDate, isLegacy, isCustom } = getSubscriptionStatus(userData);
-
 
   return (
     <UserLayout>
@@ -233,13 +202,7 @@ export default function DashboardPage() {
             <div>
                 <h1 className="text-3xl font-bold font-headline text-foreground">
                     Welcome back,{' '}
-                    {isLoading ? (
-                    <Skeleton className="h-9 w-32 inline-block" />
-                    ) : (
-                    <span className="font-headline text-primary">
-                        {formattedUserName(userData.name || 'User')}
-                    </span>
-                    )}
+                    {isLoading ? <Skeleton className="h-9 w-32 inline-block" /> : <span className="font-headline text-primary">{formattedUserName(userData.name || 'User')}</span>}
                     !
                 </h1>
                 <p className="text-muted-foreground mt-1">Here's your financial summary for today.</p>
@@ -258,42 +221,11 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <StatCard 
-                        title="Monthly Income"
-                        value={userData.monthlyIncome || "$0.00"} 
-                        icon={TrendingUp} 
-                        isLoading={isLoading}
-                    />
-                    <StatCard 
-                        title="Invest Wallet" 
-                        value={userData.investWallet || "$0.00"} 
-                        icon={Landmark} 
-                        isLoading={isLoading}
-                    />
-                    <StatCard 
-                        title="Total Income" 
-                        value={userData.totalIncome || "$0.00"} 
-                        icon={DollarSign} 
-                        isLoading={isLoading}
-                    />
-                    <StatCard 
-                        title="Subscription" 
-                        icon={Star} 
-                        isLoading={isLoading}
-                        className={isSubscriptionActive ? "relative overflow-hidden" : ""}
-                        subscriptionInfo={true}
-                    >
-                       {!isLoading && (
-                            isSubscriptionActive ? (
-                                (isCustom || !isLegacy) && expiryDate ? (
-                                    <SubscriptionTimer expiryDate={expiryDate} />
-                                ) : (
-                                    <p className="text-2xl font-bold mt-1 text-primary">FREE</p>
-                                )
-                            ) : (
-                                <p className="text-2xl font-bold mt-1 text-foreground">$99</p>
-                            )
-                        )}
+                    <StatCard title="Monthly Income" value={userData.monthlyIncome || "$0.00"} icon={TrendingUp} isLoading={isLoading}/>
+                    <StatCard title="Invest Wallet" value={userData.investWallet || "$0.00"} icon={Landmark} isLoading={isLoading}/>
+                    <StatCard title="Total Income" value={userData.totalIncome || "$0.00"} icon={DollarSign} isLoading={isLoading}/>
+                    <StatCard title="Subscription" icon={Star} isLoading={isLoading} className={isSubscriptionActive ? "relative overflow-hidden" : ""} subscriptionInfo={true}>
+                       {!isLoading && ( isSubscriptionActive ? ( (isCustom || !isLegacy) && expiryDate ? <SubscriptionTimer expiryDate={expiryDate} /> : <p className="text-2xl font-bold mt-1 text-primary">FREE</p> ) : <p className="text-2xl font-bold mt-1 text-foreground">$99</p> )}
                     </StatCard>
                 </div>
                 <div className="flex justify-center">
@@ -316,25 +248,9 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <StatCard 
-                      title="Yearly Income"
-                      value={userData.oneYearIncome || "$0.00"}
-                      icon={Rocket}
-                      isLoading={isLoading}
-                  />
-                  <StatCard 
-                      title="Premium Wallet"
-                      value={userData.investWalletPremium || "$0.00"}
-                      icon={Briefcase}
-                      isLoading={isLoading}
-                      tooltip="💡 Investment Options, Deposit minimum 1k to 10m, 💰100k X 12 Month = 500k"
-                  />
-                  <StatCard 
-                      title="Bonus Subscription"
-                      value={userData.bonusSubscription || "$0.00"}
-                      icon={Target}
-                      isLoading={isLoading}
-                  />
+                  <StatCard title="Yearly Income" value={userData.oneYearIncome || "$0.00"} icon={Rocket} isLoading={isLoading}/>
+                  <StatCard title="Premium Wallet" value={userData.investWalletPremium || "$0.00"} icon={Briefcase} isLoading={isLoading} tooltip="💡 Investment Options, Deposit minimum 1k to 10m, 💰100k X 12 Month = 500k"/>
+                  <StatCard title="Bonus Subscription" value={userData.bonusSubscription || "$0.00"} icon={Target} isLoading={isLoading}/>
               </div>
               <div className="flex justify-center">
                 <Link href="/premium-deposit">

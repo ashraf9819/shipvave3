@@ -13,9 +13,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Logo } from "@/components/logo";
 import { countries } from "@/lib/countries";
 import React, { useState, useEffect, Suspense, useRef } from "react";
-import { User, Mail, Lock, Phone, Globe, Gift, Eye, EyeOff, Info } from "lucide-react";
+import { User, Mail, Lock, Phone, Globe, Gift, Eye, EyeOff, Info, KeyRound } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { auth, db } from "@/lib/firebase";
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { ref, set, get, query, orderByChild, equalTo } from "firebase/database";
 import { Captcha, CaptchaRef } from "@/components/captcha";
 
 const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
@@ -50,8 +53,8 @@ function SignupForm() {
 
   const handleSignup = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
     setIsSubmitting(true);
+    
     const form = e.currentTarget;
     const formData = new FormData(form);
     const fullname = formData.get('fullname') as string;
@@ -60,131 +63,88 @@ function SignupForm() {
     const confirmPassword = formData.get('confirm-password') as string;
     const referralIdFromInput = formData.get('referral') as string;
 
-    // --- Phone Number Validation ---
     const phoneDigits = contactNumber.replace(selectedCountryCode, '').replace(/\D/g, '');
     if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-         toast({
-            variant: "destructive",
-            title: "Invalid Contact Number",
-            description: "Please enter a valid contact number with 7 to 15 digits.",
-        });
+         toast({ variant: "destructive", title: "Invalid Contact Number", description: "Please enter a valid contact number with 7 to 15 digits." });
         setIsSubmitting(false);
         return;
     }
 
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
     if (!passwordRegex.test(password)) {
-        toast({
-            variant: "destructive",
-            title: "Invalid Password",
-            description: "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character.",
-        });
+        toast({ variant: "destructive", title: "Invalid Password", description: "Password must be at least 8 characters long and contain one uppercase, one lowercase, one number, and one special character." });
         setIsSubmitting(false);
         captchaRef.current?.generateCaptcha();
         return;
     }
 
     if (password !== confirmPassword) {
-      toast({
-        variant: "destructive",
-        title: "Signup Failed",
-        description: "Passwords do not match.",
-      });
+      toast({ variant: "destructive", title: "Signup Failed", description: "Passwords do not match." });
       setIsSubmitting(false);
       captchaRef.current?.generateCaptcha();
       return;
     }
 
-    const storedUsers = localStorage.getItem('next-trade-users');
-    let users = storedUsers ? JSON.parse(storedUsers) : [];
-
-    const emailExists = users.some((user: any) => user.email === email);
-    if (emailExists) {
-        toast({
-            variant: "destructive",
-            title: "Signup Failed",
-            description: "This email address is already in use.",
-        });
-        setIsSubmitting(false);
-        captchaRef.current?.generateCaptcha();
-        return;
-    }
-
-    const contactExists = users.some((user: any) => user.mobile === contactNumber);
-    if (contactExists) {
-        toast({
-            variant: "destructive",
-            title: "Signup Failed",
-            description: "This contact number is already in use.",
-        });
-        setIsSubmitting(false);
-        captchaRef.current?.generateCaptcha();
-        return;
-    }
-    
-    const subscriptionEndDate = new Date();
-    subscriptionEndDate.setDate(subscriptionEndDate.getDate() + 25);
-
-    const newUser = {
-      id: `SIP${Math.floor(10000000 + Math.random() * 90000000)}`,
-      name: fullname,
-      email: email,
-      mobile: contactNumber,
-      country: countries.find(c => c.value === countryValue)?.label || countryValue,
-      password: password,
-      investWallet: "$0.00",
-      investWalletPremium: "$0.00",
-      monthlyIncome: "$0.00",
-      totalIncome: "$0.00",
-      subscription: "$0.00",
-      oneYearIncome: "$0.00",
-      bonusSubscription: "$0.00",
-      referralId: `REF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`,
-      totalReferrals: 0,
-      referralEarnings: "$0.00",
-      referredBy: referralIdFromInput || undefined,
-      createdAt: new Date().toISOString(),
-      subscriptionEndDate: subscriptionEndDate.toISOString(),
-    };
-
-    if (referralIdFromInput) {
-        const referringUserIndex = users.findIndex((user: any) => user.referralId === referralIdFromInput);
-        if (referringUserIndex !== -1) {
-            users[referringUserIndex].totalReferrals = (users[referringUserIndex].totalReferrals || 0) + 1;
-        } else {
-             toast({
-                variant: "destructive",
-                title: "Invalid Referral ID",
-                description: "The provided referral ID does not exist.",
-            });
-            setIsSubmitting(false);
-            captchaRef.current?.generateCaptcha();
-            return;
+    try {
+        if (referralIdFromInput) {
+            const usersRef = ref(db, 'users');
+            const referringUserQuery = query(usersRef, orderByChild('referralId'), equalTo(referralIdFromInput));
+            const snapshot = await get(referringUserQuery);
+            if (!snapshot.exists()) {
+                toast({ variant: "destructive", title: "Invalid Referral ID", description: "The provided referral ID does not exist." });
+                setIsSubmitting(false);
+                captchaRef.current?.generateCaptcha();
+                return;
+            }
         }
+
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+        
+        const subscriptionEndDate = new Date();
+        subscriptionEndDate.setDate(subscriptionEndDate.getDate() + 25);
+
+        const newUserProfile = {
+            id: `SIP${Math.floor(10000000 + Math.random() * 90000000)}`,
+            name: fullname,
+            email: email,
+            mobile: contactNumber,
+            country: countries.find(c => c.value === countryValue)?.label || countryValue,
+            investWallet: "$0.00",
+            investWalletPremium: "$0.00",
+            monthlyIncome: "$0.00",
+            totalIncome: "$0.00",
+            subscription: "$0.00",
+            oneYearIncome: "$0.00",
+            bonusSubscription: "$0.00",
+            referralId: `REF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`,
+            referralEarnings: "$0.00",
+            referredBy: referralIdFromInput || undefined,
+            createdAt: new Date().toISOString(),
+            subscriptionEndDate: subscriptionEndDate.toISOString(),
+        };
+
+        await set(ref(db, 'users/' + user.uid), newUserProfile);
+        
+        const welcomeMessageRef = ref(db, `messages/${Date.now()}`);
+        await set(welcomeMessageRef, {
+            id: Date.now(),
+            content: `${fullname} has just joined from ${newUserProfile.country}.`
+        });
+
+        toast({ title: "Registration Successful", description: "Your account has been created." });
+        router.push('/login');
+
+    } catch (error: any) {
+        let errorMessage = "An unexpected error occurred.";
+        if (error.code === 'auth/email-already-in-use') {
+            errorMessage = "This email address is already in use.";
+        }
+        toast({ variant: "destructive", title: "Signup Failed", description: errorMessage });
+        captchaRef.current?.generateCaptcha();
+    } finally {
+        setIsSubmitting(false);
     }
-
-    users.push(newUser);
-    
-    localStorage.setItem('next-trade-users', JSON.stringify(users));
-
-    const storedMessages = localStorage.getItem(MESSAGE_STORAGE_KEY);
-    let messages = storedMessages ? JSON.parse(storedMessages) : [];
-    const newWelcomeMessage = {
-        id: messages.length > 0 ? Math.max(...messages.map((m: any) => m.id)) + 1 : 1,
-        content: `${fullname} has just join from ${newUser.country}.`
-    };
-    messages.push(newWelcomeMessage);
-    localStorage.setItem(MESSAGE_STORAGE_KEY, JSON.stringify(messages));
-    
-    toast({
-        title: "Registration Successful",
-        description: "Your account has been created.",
-    });
-
-    form.reset();
-    setContactNumber("");
-    setIsSubmitting(false);
-    router.push('/login');
   };
 
   return (
@@ -329,7 +289,7 @@ function SignupForm() {
                     />
                 </div>
               </div>
-
+              
               <Captcha ref={captchaRef} />
 
               <div className="flex items-center space-x-2 px-2">

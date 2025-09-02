@@ -12,55 +12,56 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import Link from "next/link";
 import Image from "next/image";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { ref, onValue } from "firebase/database";
 
 interface UserProfile {
     id?: string;
     name?: string;
     email?: string;
+    avatarUrl?: string;
 }
-
-const getAvatarStorageKey = (userId: string) => `avatar-for-user-${userId}`;
 
 export function UserLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
     const [isLoading, setIsLoading] = useState(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const [user, setUser] = useState<UserProfile>({});
-    const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
-
+    const [user, setUser] = useState<UserProfile | null>(null);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const parsedUser = JSON.parse(storedUser);
-            setUser(parsedUser);
-            if (parsedUser.id) {
-                const storedAvatar = localStorage.getItem(getAvatarStorageKey(parsedUser.id));
-                if (storedAvatar) {
-                    setAvatarUrl(storedAvatar);
-                }
+        const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+            if (firebaseUser) {
+                const userRef = ref(db, `users/${firebaseUser.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        setUser({ id: firebaseUser.uid, ...snapshot.val() });
+                    } else {
+                        // User exists in auth but not DB, redirect to login to be safe
+                        router.replace('/login');
+                    }
+                    setIsLoading(false);
+                });
+            } else {
+                router.replace('/login');
             }
-        } else {
-            router.replace('/login');
-            return;
-        }
-        
+        });
+
         const isMaintenanceMode = localStorage.getItem('next-trade-maintenance-mode') === 'true';
         if (isMaintenanceMode) {
             router.replace('/maintenance');
-        } else {
-            const timer = setTimeout(() => setIsLoading(false), 500);
-            return () => clearTimeout(timer);
+            return;
         }
-    }, [pathname, router]);
+
+        return () => unsubscribe();
+    }, [router]);
     
     const handleLinkClick = () => {
-        setIsMobileMenuOpen(false); // Close mobile menu on navigation
+        setIsMobileMenuOpen(false);
     };
 
-
-    if (isLoading) {
+    if (isLoading || !user) {
       return (
         <div className="flex h-screen items-center justify-center bg-background">
           <Logo />
@@ -93,7 +94,7 @@ export function UserLayout({ children }: { children: React.ReactNode }) {
             <div className="w-10">
                 <Link href="/profile">
                     <Avatar className="h-9 w-9 cursor-pointer">
-                        <AvatarImage src={avatarUrl} alt={user.name} />
+                        <AvatarImage src={user.avatarUrl} alt={user.name} />
                         <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
                     </Avatar>
                 </Link>

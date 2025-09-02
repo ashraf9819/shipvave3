@@ -11,8 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Captcha, CaptchaRef } from "@/components/captcha";
 import { User, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { Logo } from "@/components/logo";
+import { auth } from "@/lib/firebase";
+import { signInWithEmailAndPassword } from "firebase/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,26 +24,22 @@ export default function LoginPage() {
   const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const userId = formData.get('userId') as string;
+    const email = formData.get('email') as string;
     const password = formData.get('password') as string;
 
-    const storedUsers = localStorage.getItem('next-trade-users');
-    const users = storedUsers ? JSON.parse(storedUsers) : [];
-
-    const foundUser = users.find((user: any) => user.id === userId && user.password === password);
-
-    if (foundUser) {
-        localStorage.setItem('next-trade-logged-in-user', JSON.stringify(foundUser));
+    signInWithEmailAndPassword(auth, email, password)
+      .then((userCredential) => {
         toast({ title: "Login Successful", description: "Redirecting to dashboard..." });
         router.push('/dashboard');
-    } else {
+      })
+      .catch((error) => {
         toast({
             variant: "destructive",
             title: "Login Failed",
-            description: "Invalid User ID or password.",
+            description: "Invalid email or password.",
         });
         captchaRef.current?.generateCaptcha();
-    }
+      });
   };
 
   return (
@@ -71,10 +69,10 @@ export default function LoginPage() {
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-6">
               <div className="space-y-2">
-                <Label htmlFor="userId">User ID</Label>
+                <Label htmlFor="email">Email</Label>
                  <div className="relative">
                     <User className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input id="userId" name="userId" type="text" placeholder="Enter your User ID" required className="bg-background rounded-full h-12 pl-12 placeholder-muted-foreground"/>
+                    <Input id="email" name="email" type="email" placeholder="Enter your Email" required className="bg-background rounded-full h-12 pl-12 placeholder-muted-foreground"/>
                 </div>
               </div>
               <div className="space-y-2">
