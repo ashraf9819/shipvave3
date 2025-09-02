@@ -93,9 +93,8 @@ function SignupForm() {
 
     try {
         if (referralIdFromInput) {
-            const usersRef = ref(db, 'users');
-            const referringUserQuery = query(usersRef, orderByChild('referralId'), equalTo(referralIdFromInput));
-            const snapshot = await get(referringUserQuery);
+            const usersRefQuery = query(ref(db, 'users'), orderByChild('referralId'), equalTo(referralIdFromInput));
+            const snapshot = await get(usersRefQuery);
             if (!snapshot.exists()) {
                 toast({ variant: "destructive", title: "Invalid Referral ID", description: "The provided referral ID does not exist." });
                 setIsSubmitting(false);
@@ -125,7 +124,7 @@ function SignupForm() {
             bonusSubscription: "$0.00",
             referralId: `REF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`,
             referralEarnings: "$0.00",
-            referredBy: referralIdFromInput || undefined,
+            referredBy: referralIdFromInput || null,
             createdAt: new Date().toISOString(),
             subscriptionEndDate: subscriptionEndDate.toISOString(),
             avatarUrl: '',
@@ -133,7 +132,7 @@ function SignupForm() {
 
         await set(ref(db, 'users/' + user.uid), newUserProfile);
         
-        const welcomeMessageRef = ref(db, `messages/${Date.now()}`);
+        const welcomeMessageRef = ref(db, 'messages/' + Date.now());
         await set(welcomeMessageRef, {
             id: Date.now(),
             content: `${fullname} has just joined from ${newUserProfile.country}.`
@@ -146,6 +145,8 @@ function SignupForm() {
         let errorMessage = "An unexpected error occurred.";
         if (error.code === 'auth/email-already-in-use') {
             errorMessage = "This email address is already in use.";
+        } else {
+          console.error("Signup Error:", error);
         }
         toast({ variant: "destructive", title: "Signup Failed", description: errorMessage });
         captchaRef.current?.generateCaptcha();
