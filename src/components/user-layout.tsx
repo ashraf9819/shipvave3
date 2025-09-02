@@ -41,6 +41,9 @@ export function UserLayout({ children }: { children: React.ReactNode }) {
                     setAvatarUrl(storedAvatar);
                 }
             }
+        } else {
+            router.replace('/login');
+            return;
         }
         
         const isMaintenanceMode = localStorage.getItem('next-trade-maintenance-mode') === 'true';
@@ -114,7 +117,7 @@ export function UserLayout({ children }: { children: React.ReactNode }) {
         </main>
             <footer className="p-4">
             <Card className="bg-foreground text-background/80 p-4 rounded-lg text-xs text-center">
-                <p>Copyright © 2022- 2025 ShipVave Operating Company, LLC. All Rights Reserved. The ShipVave word trademark mark is a registered trademark of ShipVave Operating Company, LLC in the US and other countries. The ShipVave Company International Transport is a registered trademark of , LLC in the US.</p>
+                <p>Copyright &copy; 2022- 2025 ShipVave Operating Company, LLC. All Rights Reserved. The ShipVave word trademark mark is a registered trademark of ShipVave Operating Company, LLC in the US and other countries. The ShipVave Company International Transport is a registered trademark of , LLC in the US.</p>
             </Card>
         </footer>
         </div>

@@ -24,6 +24,7 @@ export default function AdminLoginPage() {
     const password = formData.get('password');
 
     if (email === 'adilashraf@gmail.com' && password === 'Farhat9819@') {
+      localStorage.setItem('next-trade-admin-logged-in', 'true');
       toast({ title: "Login Successful", description: "Redirecting to dashboard..." });
       router.push('/admin/dashboard');
     } else {

@@ -52,6 +52,7 @@ function SidebarContent({ onLinkClick, isMobile = false }: { onLinkClick?: () =>
 
   const handleLogout = () => {
     if (onLinkClick) onLinkClick();
+    localStorage.removeItem('next-trade-admin-logged-in');
     router.push('/admin/login');
   }
   
@@ -92,15 +93,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
 
   useEffect(() => {
+     if (pathname !== '/admin/login') {
+      const isAdminLoggedIn = localStorage.getItem('next-trade-admin-logged-in');
+      if (isAdminLoggedIn !== 'true') {
+        router.replace('/admin/login');
+        return;
+      }
+    }
     const storedAdmin = localStorage.getItem('next-trade-admin-profile');
     if (storedAdmin) {
       setAvatarUrl(JSON.parse(storedAdmin).avatarUrl);
     }
-  }, [pathname]); // Rerender on path change to update avatar if changed on profile page
+  }, [pathname, router]);
 
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
+  
+  const handleLogout = () => {
+    localStorage.removeItem('next-trade-admin-logged-in');
+    router.push('/admin/login');
+  };
 
   return (
     <div className="flex min-h-screen bg-muted">
@@ -126,7 +139,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <AvatarFallback>A</AvatarFallback>
                 </Avatar>
               </Link>
-              <Button variant="ghost" size="sm" onClick={() => router.push('/admin/login')}>
+              <Button variant="ghost" size="sm" onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 Logout
             </Button>
