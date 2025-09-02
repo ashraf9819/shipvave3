@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -7,33 +6,53 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Mail, Lock } from "lucide-react";
 import { Logo } from "@/components/logo";
-
+import { auth } from "@/lib/firebase";
+import { signInWithEmailAndPassword } from "firebase/auth";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setIsLoading(true);
     const formData = new FormData(e.currentTarget);
-    const email = formData.get('email');
-    const password = formData.get('password');
+    const email = formData.get('email') as string;
+    const password = formData.get('password') as string;
 
-    if (email === 'adilashraf@gmail.com' && password === 'Farhat9819@') {
-      localStorage.setItem('next-trade-admin-logged-in', 'true');
-      toast({ title: "Login Successful", description: "Redirecting to dashboard..." });
-      router.push('/admin/dashboard');
-    } else {
+    // The admin email from your rules
+    const adminEmail = "adilashraf@gmail.com";
+
+    if (email.toLowerCase() !== adminEmail.toLowerCase()) {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "Invalid credentials. Please try again.",
+        description: "This email is not authorized for admin access.",
       });
+      setIsLoading(false);
+      return;
     }
+
+    signInWithEmailAndPassword(auth, email, password)
+      .then(() => {
+        toast({ title: "Login Successful", description: "Redirecting to dashboard..." });
+        router.push('/admin/dashboard');
+      })
+      .catch((error) => {
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: "Invalid credentials. Please try again.",
+        });
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
   };
 
   return (
@@ -48,14 +67,14 @@ export default function AdminLoginPage() {
               </div>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <Input id="email" name="email" type="email" required className="bg-gray-700 border-gray-600 rounded-full h-12 pl-12 text-white placeholder-gray-400" placeholder="Username"/>
+                <Input id="email" name="email" type="email" required className="bg-gray-700 border-gray-600 rounded-full h-12 pl-12 text-white placeholder-gray-400" placeholder="Username" disabled={isLoading} />
               </div>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <Input id="password" name="password" type="password" required className="bg-gray-700 border-gray-600 rounded-full h-12 pl-12 text-white placeholder-gray-400" placeholder="Password"/>
+                <Input id="password" name="password" type="password" required className="bg-gray-700 border-gray-600 rounded-full h-12 pl-12 text-white placeholder-gray-400" placeholder="Password" disabled={isLoading} />
               </div>
-              <Button type="submit" className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold rounded-full h-12 text-lg transition-all duration-300 transform hover:scale-105">
-                LOGIN
+              <Button type="submit" className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold rounded-full h-12 text-lg transition-all duration-300 transform hover:scale-105" disabled={isLoading}>
+                {isLoading ? "LOGGING IN..." : "LOGIN"}
               </Button>
             </form>
             <div className="text-center mt-6 text-sm">

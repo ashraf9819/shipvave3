@@ -9,6 +9,9 @@ import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/s
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { ref, onValue } from 'firebase/database';
 
 const navItems = [
   { href: "/admin/dashboard", icon: BarChart, label: "User Dashboard" },
@@ -45,15 +48,15 @@ function NavLink({ href, icon: Icon, label, pathname, onClick, isMobile }: { hre
   return isMobile ? <SheetClose asChild>{linkContent}</SheetClose> : linkContent;
 }
 
-
 function SidebarContent({ onLinkClick, isMobile = false }: { onLinkClick?: () => void, isMobile?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
 
   const handleLogout = () => {
     if (onLinkClick) onLinkClick();
-    localStorage.removeItem('next-trade-admin-logged-in');
-    router.push('/admin/login');
+    signOut(auth).then(() => {
+        router.push('/admin/login');
+    });
   }
   
   const logoutButton = (
@@ -85,34 +88,48 @@ function SidebarContent({ onLinkClick, isMobile = false }: { onLinkClick?: () =>
   );
 }
 
-
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const router = useRouter();
   const pathname = usePathname();
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
-     if (pathname !== '/admin/login') {
-      const isAdminLoggedIn = localStorage.getItem('next-trade-admin-logged-in');
-      if (isAdminLoggedIn !== 'true') {
-        router.replace('/admin/login');
-        return;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user && user.email === 'adilashraf@gmail.com') {
+        setIsAuthorized(true);
+        const adminProfileRef = ref(db, `users/${user.uid}/avatarUrl`);
+        onValue(adminProfileRef, (snapshot) => {
+          setAvatarUrl(snapshot.val());
+        });
+      } else {
+        setIsAuthorized(false);
+        if (pathname !== '/admin/login') {
+          router.replace('/admin/login');
+        }
       }
-    }
-    const storedAdmin = localStorage.getItem('next-trade-admin-profile');
-    if (storedAdmin) {
-      setAvatarUrl(JSON.parse(storedAdmin).avatarUrl);
-    }
+    });
+
+    return () => unsubscribe();
   }, [pathname, router]);
 
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
-  
+
+  if (isAuthorized === null) {
+      return <div className="flex h-screen w-full items-center justify-center">Loading...</div>; // Or a proper loading spinner
+  }
+
+  if (!isAuthorized) {
+    return null; // Don't render anything while redirecting
+  }
+
   const handleLogout = () => {
-    localStorage.removeItem('next-trade-admin-logged-in');
-    router.push('/admin/login');
+    signOut(auth).then(() => {
+        router.push('/admin/login');
+    });
   };
 
   return (
