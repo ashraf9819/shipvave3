@@ -21,8 +21,6 @@ import { createUserWithEmailAndPassword } from "firebase/auth";
 import { ref, set, get, query, orderByChild, equalTo } from "firebase/database";
 import { Captcha, CaptchaRef } from "@/components/captcha";
 
-const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
-
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -62,6 +60,14 @@ function SignupForm() {
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirm-password') as string;
     const referralIdFromInput = formData.get('referral') as string;
+    const captchaInput = formData.get('captcha') as string;
+
+    if (captchaRef.current && !captchaRef.current.validateCaptcha(captchaInput)) {
+        toast({ variant: "destructive", title: "Invalid Captcha", description: "Please try the captcha again." });
+        setIsSubmitting(false);
+        captchaRef.current.generateCaptcha();
+        return;
+    }
 
     const phoneDigits = contactNumber.replace(selectedCountryCode, '').replace(/\D/g, '');
     if (phoneDigits.length < 7 || phoneDigits.length > 15) {
@@ -122,6 +128,7 @@ function SignupForm() {
             referredBy: referralIdFromInput || undefined,
             createdAt: new Date().toISOString(),
             subscriptionEndDate: subscriptionEndDate.toISOString(),
+            avatarUrl: '',
         };
 
         await set(ref(db, 'users/' + user.uid), newUserProfile);

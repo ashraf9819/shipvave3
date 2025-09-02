@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 
 export interface CaptchaRef {
   generateCaptcha: () => void;
+  validateCaptcha: (input: string) => boolean;
 }
 
 export const Captcha = forwardRef<CaptchaRef, {}>((props, ref) => {
@@ -23,12 +24,17 @@ export const Captcha = forwardRef<CaptchaRef, {}>((props, ref) => {
     setCaptcha(result);
   };
 
+  const validateCaptcha = (input: string) => {
+    return input.toUpperCase() === captcha.toUpperCase();
+  };
+
   useEffect(() => {
     generateCaptcha();
   }, []);
 
   useImperativeHandle(ref, () => ({
-    generateCaptcha
+    generateCaptcha,
+    validateCaptcha
   }));
 
   return (
