@@ -10,49 +10,51 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Mail, Lock } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { auth } from "@/lib/firebase";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth, db } from "@/lib/firebase";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { ref, get } from "firebase/database";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     const formData = new FormData(e.currentTarget);
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
 
-    // The admin email from your rules
-    const adminEmail = "adilashraf@gmail.com";
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
 
-    if (email.toLowerCase() !== adminEmail.toLowerCase()) {
+      // Check if the user has an admin role
+      const roleRef = ref(db, `roles/${user.uid}`);
+      const snapshot = await get(roleRef);
+
+      if (snapshot.exists() && snapshot.val() === 'admin') {
+        toast({ title: "Login Successful", description: "Redirecting to dashboard..." });
+        router.push('/admin/dashboard');
+      } else {
+        // Not an admin, show error and sign out
+        await signOut(auth);
+        toast({
+          variant: "destructive",
+          title: "Access Denied",
+          description: "You do not have permission to access the admin panel.",
+        });
+      }
+    } catch (error) {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "This email is not authorized for admin access.",
+        description: "Invalid credentials. Please try again.",
       });
+    } finally {
       setIsLoading(false);
-      return;
     }
-
-    signInWithEmailAndPassword(auth, email, password)
-      .then(() => {
-        toast({ title: "Login Successful", description: "Redirecting to dashboard..." });
-        router.push('/admin/dashboard');
-      })
-      .catch((error) => {
-        toast({
-          variant: "destructive",
-          title: "Login Failed",
-          description: "Invalid credentials. Please try again.",
-        });
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
   };
 
   return (

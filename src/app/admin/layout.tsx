@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { ref, onValue } from 'firebase/database';
+import { ref, onValue, get } from 'firebase/database';
 
 const navItems = [
   { href: "/admin/dashboard", icon: BarChart, label: "User Dashboard" },
@@ -96,13 +96,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user && user.email === 'adilashraf@gmail.com') {
-        setIsAuthorized(true);
-        const adminProfileRef = ref(db, `users/${user.uid}/avatarUrl`);
-        onValue(adminProfileRef, (snapshot) => {
-          setAvatarUrl(snapshot.val());
-        });
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // Check for admin role in the database
+        const roleRef = ref(db, `roles/${user.uid}`);
+        const snapshot = await get(roleRef);
+        if (snapshot.exists() && snapshot.val() === 'admin') {
+            setIsAuthorized(true);
+            const adminProfileRef = ref(db, `users/${user.uid}/avatarUrl`);
+            onValue(adminProfileRef, (snapshot) => {
+              setAvatarUrl(snapshot.val());
+            });
+        } else {
+            setIsAuthorized(false);
+            if (pathname !== '/admin/login') {
+              router.replace('/admin/login');
+            }
+        }
       } else {
         setIsAuthorized(false);
         if (pathname !== '/admin/login') {
@@ -123,7 +133,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   if (!isAuthorized) {
-    return null; // Don't render anything while redirecting
+    // Silently fail or redirect. The useEffect already handles redirection.
+    return null; 
   }
 
   const handleLogout = () => {
