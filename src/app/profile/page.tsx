@@ -15,17 +15,21 @@ import { useEffect, useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "next-themes";
 import { Switch } from "@/components/ui/switch";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { ref, onValue } from "firebase/database";
 
 interface UserProfile {
+    uid?: string;
+    id?: string;
     name?: string;
     email?: string;
     mobile?: string;
     country?: string;
-    id?: string;
     referralId?: string;
     totalReferrals?: number;
     referralEarnings?: string;
-    avatarUrl?: string; // This can now be a temporary URL
+    avatarUrl?: string; 
 }
 
 const getAvatarStorageKey = (userId: string) => `avatar-for-user-${userId}`;
@@ -34,44 +38,26 @@ export default function ProfilePage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<UserProfile>({});
-    const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { theme, setTheme } = useTheme();
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const loggedInUser = JSON.parse(storedUser);
-            // To ensure data is up-to-date (e.g., referral count), we get the latest from the full user list.
-            const allUsers = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-            const latestUserData = allUsers.find((u: UserProfile) => u.id === loggedInUser.id) || loggedInUser;
-            
-            const referredUsers = allUsers.filter((u: any) => u.referredBy === latestUserData.referralId);
-            latestUserData.totalReferrals = referredUsers.length;
-
-            setUser(latestUserData);
-            
-            // Load avatar from its dedicated storage
-            const avatarStorageKey = getAvatarStorageKey(latestUserData.id);
-            const storedAvatar = localStorage.getItem(avatarStorageKey);
-            if (storedAvatar) {
-                setAvatarUrl(storedAvatar);
+        const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+            if (firebaseUser) {
+                const userRef = ref(db, `users/${firebaseUser.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        const userData = snapshot.val();
+                        setUser({ uid: firebaseUser.uid, ...userData });
+                    }
+                });
+            } else {
+                router.replace('/login');
             }
+        });
 
-        } else {
-             // Fallback for direct access without being logged in
-            const storedUsers = localStorage.getItem('next-trade-users');
-            if (storedUsers) {
-                const users = JSON.parse(storedUsers);
-                if (users.length > 0) {
-                    const fallbackUser = users[users.length - 1]; // Default to the last registered user as a fallback
-                    const referredUsers = users.filter((u: any) => u.referredBy === fallbackUser.referralId);
-                    fallbackUser.totalReferrals = referredUsers.length;
-                    setUser(fallbackUser);
-                }
-            }
-        }
-    }, []);
+        return () => unsubscribe();
+    }, [router]);
 
     const handleAvatarClick = () => {
         fileInputRef.current?.click();
@@ -79,18 +65,18 @@ export default function ProfilePage() {
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file && user.id) {
+        if (file && user.uid) {
             const reader = new FileReader();
             reader.onloadend = () => {
                 const newAvatarUrl = reader.result as string;
                 
                 try {
-                    // Save the avatar in its own localStorage item
-                    const avatarStorageKey = getAvatarStorageKey(user.id!);
-                    localStorage.setItem(avatarStorageKey, newAvatarUrl);
+                    // In a real app, you'd upload this to Firebase Storage.
+                    // For now, we'll use localStorage for simplicity.
+                    const avatarKey = getAvatarStorageKey(user.uid!);
+                    localStorage.setItem(avatarKey, newAvatarUrl);
                     
-                    // Update state to show the new avatar immediately
-                    setAvatarUrl(newAvatarUrl);
+                    setUser(prev => ({...prev, avatarUrl: newAvatarUrl}));
                     
                     toast({
                         title: "Avatar Updated",
@@ -116,6 +102,14 @@ export default function ProfilePage() {
             reader.readAsDataURL(file);
         }
     };
+    
+    const handleLogout = () => {
+        signOut(auth).then(() => {
+            router.push('/landing');
+        }).catch((error) => {
+            toast({ variant: "destructive", title: "Logout Failed", description: "An error occurred while logging out."})
+        });
+    };
 
 
     return (
@@ -132,7 +126,7 @@ export default function ProfilePage() {
                              <div className="relative group">
                                 <div className="p-1 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-yellow-500 transition-transform duration-300 ease-in-out group-hover:scale-110">
                                     <Avatar className="h-20 w-20 border-4 border-background">
-                                        <AvatarImage src={avatarUrl} alt={user.name} />
+                                        <AvatarImage src={user.avatarUrl} alt={user.name} />
                                         <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
                                     </Avatar>
                                 </div>
@@ -174,15 +168,6 @@ export default function ProfilePage() {
                             <div className="space-y-2">
                                 <Label htmlFor="country">Country</Label>
                                 <Input id="country" value={user.country || ''} disabled />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="userId">User ID</Label>
-                                <div className="relative">
-                                    <Input id="userId" value={user.id || ''} disabled className="pr-10" />
-                                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => navigator.clipboard.writeText(user.id || '')}>
-                                        <Copy className="h-4 w-4" />
-                                    </Button>
-                                </div>
                             </div>
                         </div>
                     </CardContent>
@@ -253,10 +238,7 @@ export default function ProfilePage() {
                         <CardDescription>End your current session.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button variant="destructive" className="w-full md:w-auto" onClick={() => {
-                            localStorage.removeItem('next-trade-logged-in-user');
-                            router.push('/landing');
-                        }}>
+                        <Button variant="destructive" className="w-full md:w-auto" onClick={handleLogout}>
                             <LogOut className="mr-2 h-4 w-4" /> Log Out
                         </Button>
                     </CardContent>
@@ -265,5 +247,3 @@ export default function ProfilePage() {
         </UserLayout>
     );
 }
-
-    
