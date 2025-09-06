@@ -15,7 +15,6 @@ import { ref, onValue, get } from 'firebase/database';
 
 const navItems = [
   { href: "/admin/dashboard", icon: BarChart, label: "User Dashboard" },
-  { href: "/admin/authentication", icon: Shield, label: "User Authentication" },
   { href: "/admin/deposit", icon: Landmark, label: "User Deposit" },
   { href: "/admin/withdrawal", icon: User, label: "User Withdrawal" },
   { href: "/admin/wallet-address", icon: WalletIcon, label: "User Wallet Address" },
