@@ -12,12 +12,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { AlertTriangle, Wallet, Landmark, Calendar, Banknote, Mail, KeyRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { auth, db } from '@/lib/firebase';
+import { onValue, ref, push, query, orderByChild, equalTo, update } from 'firebase/database';
+import { onAuthStateChanged } from 'firebase/auth';
 
 const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
-const WALLET_ADDRESS_STORAGE_KEY = 'next-trade-wallet-addresses';
 
 interface WalletAddress {
-    id: number;
+    id: string;
     userId: string;
     walletType: string;
     address: string;
@@ -25,7 +27,7 @@ interface WalletAddress {
 }
 
 interface WithdrawalRequest {
-    id: number;
+    id: string;
     userId: string;
     amount: string;
     amountReceived?: string;
@@ -36,13 +38,13 @@ interface WithdrawalRequest {
 }
 
 interface UserData {
+    uid: string;
+    name?: string;
+    email?: string;
     monthlyIncome?: string;
     oneYearIncome?: string;
     monthlyRent?: string;
     investWallet?: string;
-    id?: string;
-    name?: string;
-    email?: string;
     [key: string]: any;
 }
 
@@ -68,7 +70,7 @@ export default function WithdrawalPage() {
     const [wallet, setWallet] = useState("");
     const [walletAddress, setWalletAddress] = useState("");
     const [savedAddresses, setSavedAddresses] = useState<WalletAddress[]>([]);
-    const [userData, setUserData] = useState<UserData>({});
+    const [userData, setUserData] = useState<UserData | null>(null);
     const [withdrawalHistory, setWithdrawalHistory] = useState<WithdrawalRequest[]>([]);
     const [otp, setOtp] = useState("");
     const [generatedOtp, setGeneratedOtp] = useState("");
@@ -77,26 +79,51 @@ export default function WithdrawalPage() {
     const [isSendingOtp, setIsSendingOtp] = useState(false);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const currentUser = JSON.parse(storedUser);
-            setUserData(currentUser);
-            
-            const allAddresses: WalletAddress[] = JSON.parse(localStorage.getItem(WALLET_ADDRESS_STORAGE_KEY) || '[]');
-            const userAddresses = allAddresses.filter(addr => addr.userId === currentUser.id);
-            setSavedAddresses(userAddresses);
-        }
-        
-        const storedWithdrawals = localStorage.getItem('next-trade-withdrawals');
-        if (storedWithdrawals) {
-            const allWithdrawals = JSON.parse(storedWithdrawals);
-            if (storedUser) {
-                const userId = JSON.parse(storedUser).id;
-                setWithdrawalHistory(allWithdrawals.filter((w: WithdrawalRequest) => w.userId === userId));
+        const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // Fetch user data
+                const userRef = ref(db, `users/${user.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        setUserData({ uid: user.uid, ...snapshot.val() });
+                    }
+                });
+
+                // Fetch user's saved wallet addresses
+                const addressesQuery = query(ref(db, 'walletAddresses'), orderByChild('userId'), equalTo(user.uid));
+                onValue(addressesQuery, (snapshot) => {
+                    const addressesData = snapshot.val();
+                    if (addressesData) {
+                        const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
+                            id: key,
+                            ...addressesData[key]
+                        }));
+                        setSavedAddresses(addressesList);
+                    } else {
+                        setSavedAddresses([]);
+                    }
+                });
+
+                // Fetch user's withdrawal history
+                const withdrawalsQuery = query(ref(db, 'withdrawals'), orderByChild('userId'), equalTo(user.uid));
+                onValue(withdrawalsQuery, (snapshot) => {
+                    const withdrawalsData = snapshot.val();
+                    if (withdrawalsData) {
+                         const historyList: WithdrawalRequest[] = Object.keys(withdrawalsData).map(key => ({
+                            id: key,
+                            ...withdrawalsData[key]
+                        }));
+                        setWithdrawalHistory(historyList.reverse()); // Show most recent first
+                    } else {
+                        setWithdrawalHistory([]);
+                    }
+                });
+
             } else {
-                 setWithdrawalHistory(allWithdrawals);
+                setUserData(null);
             }
-        }
+        });
+        return () => unsubscribeAuth();
     }, []);
     
     useEffect(() => {
@@ -121,28 +148,16 @@ export default function WithdrawalPage() {
         }
 
         setIsSendingOtp(true);
-        const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setGeneratedOtp(newOtp);
-
-        const emailBody = `Welcome, ${userData.name || 'User'} (${userData.id})!
-Your One Time Password is ${newOtp}. Please DO NOT share your OTP with anyone to not Loose any of your Fund ever.
-We will never ask you for any of your password.
-
-Thanks,
-ShipVave Team`;
-
         try {
             const response = await fetch('/api/send-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    to: userData.email,
-                    subject: 'One Time password - ShipVave',
-                    body: emailBody,
-                }),
+                body: JSON.stringify({ to: userData.email, type: 'withdrawal' }),
             });
 
             if (response.ok) {
+                const data = await response.json();
+                setGeneratedOtp(data.otp);
                 toast({
                     title: "OTP Sent",
                     description: `An OTP has been sent to your email.`,
@@ -167,7 +182,7 @@ ShipVave Team`;
         }
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!isOtpVerified) {
@@ -179,7 +194,7 @@ ShipVave Team`;
             return;
         }
 
-        if (!amount || !walletAddress || !wallet || !userData.id) {
+        if (!amount || !walletAddress || !wallet || !userData?.uid) {
             toast({
                 variant: "destructive",
                 title: "Error",
@@ -209,11 +224,8 @@ ShipVave Team`;
             return;
         }
         
-        const allWithdrawals = JSON.parse(localStorage.getItem('next-trade-withdrawals') || '[]');
-
-        const newRequest: WithdrawalRequest = {
-            id: allWithdrawals.length > 0 ? Math.max(...allWithdrawals.map((w: any) => w.id)) + 1 : 1,
-            userId: userData.id,
+        const newRequest: Omit<WithdrawalRequest, 'id'> = {
+            userId: userData.uid,
             amount: `$${amount}`,
             amountReceived: `$${receivedAmount}`,
             wallet: wallet,
@@ -221,52 +233,41 @@ ShipVave Team`;
             status: 'Pending',
             requestDate: new Date().toLocaleDateString('en-CA'),
         };
-        
-        const updatedHistory = [...allWithdrawals, newRequest];
-        localStorage.setItem('next-trade-withdrawals', JSON.stringify(updatedHistory));
-        
-        // Deduct from balance
+
         const newBalance = currentBalance - withdrawalAmount;
-        const updatedUserData = { ...userData, [walletKey]: `$${newBalance.toFixed(2)}`};
+        const userRef = ref(db, `users/${userData.uid}`);
         
-        setUserData(updatedUserData);
-        localStorage.setItem('next-trade-logged-in-user', JSON.stringify(updatedUserData));
+        try {
+            await push(ref(db, 'withdrawals'), newRequest);
+            await update(userRef, { [walletKey]: `$${newBalance.toFixed(2)}`});
+            
+            toast({
+                title: "Withdrawal Request Submitted",
+                description: `Successfully requested withdrawal of $${amount}. Your balance has been updated.`,
+            });
+            
+            const newMessage = {
+                content: `${userData.name || 'A user'} just requested a withdrawal of $${amount}.`,
+                timestamp: Date.now(),
+            };
+            await push(ref(db, 'messages'), newMessage);
 
-        // Update the main user list as well
-        const allUsers = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-        const userIndex = allUsers.findIndex((u: UserData) => u.id === userData.id);
-        if (userIndex !== -1) {
-            allUsers[userIndex] = updatedUserData;
-            localStorage.setItem('next-trade-users', JSON.stringify(allUsers));
+            // Reset form fields
+            setAmount("");
+            setWalletAddress("");
+            setWallet("");
+            setOtp("");
+            setGeneratedOtp("");
+            setOtpSent(false);
+            setIsOtpVerified(false);
+
+        } catch (error) {
+             toast({
+                variant: "destructive",
+                title: "Request Failed",
+                description: "There was an error submitting your request. Please try again.",
+            });
         }
-        
-        if(userData.id){
-            setWithdrawalHistory(prev => [newRequest, ...prev]);
-        }
-
-        toast({
-            title: "Withdrawal Request Submitted",
-            description: `Successfully requested withdrawal of $${amount}. Your balance has been updated.`,
-        });
-
-        // Add to rotating messages
-        const storedMessages = localStorage.getItem(MESSAGE_STORAGE_KEY);
-        let messages = storedMessages ? JSON.parse(storedMessages) : [];
-        const newMessage = {
-            id: messages.length > 0 ? Math.max(...messages.map((m: any) => m.id)) + 1 : 1,
-            content: `${userData.name || 'A user'} just requested a withdrawal of $${amount}.`
-        };
-        messages.push(newMessage);
-        localStorage.setItem(MESSAGE_STORAGE_KEY, JSON.stringify(messages));
-
-        // Reset form fields
-        setAmount("");
-        setWalletAddress("");
-        setWallet("");
-        setOtp("");
-        setGeneratedOtp("");
-        setOtpSent(false);
-        setIsOtpVerified(false);
     };
 
     return (
@@ -279,10 +280,10 @@ ShipVave Team`;
 
                 <div className="grid lg:grid-cols-3 gap-8 items-start">
                     <div className="lg:col-span-1 space-y-8">
-                        <WalletCard title="Invest Wallet" value={userData.investWallet || '$0.00'} icon={Wallet} />
-                        <WalletCard title="Monthly Income Wallet" value={userData.monthlyIncome || '$0.00'} icon={Banknote} />
-                        <WalletCard title="Yearly Income Wallet" value={userData.oneYearIncome || '$0.00'} icon={Calendar} />
-                        <WalletCard title="Monthly Rent Wallet" value={userData.monthlyRent || '$0.00'} icon={Landmark} />
+                        <WalletCard title="Invest Wallet" value={userData?.investWallet || '$0.00'} icon={Wallet} />
+                        <WalletCard title="Monthly Income Wallet" value={userData?.monthlyIncome || '$0.00'} icon={Banknote} />
+                        <WalletCard title="Yearly Income Wallet" value={userData?.oneYearIncome || '$0.00'} icon={Calendar} />
+                        <WalletCard title="Monthly Rent Wallet" value={userData?.monthlyRent || '$0.00'} icon={Landmark} />
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-lg">Withdrawal Calculator</CardTitle>
@@ -314,10 +315,10 @@ ShipVave Team`;
                                                 <SelectValue placeholder="Select a wallet to withdraw from" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="Invest Wallet">Invest Wallet ({userData.investWallet || '$0.00'})</SelectItem>
-                                                <SelectItem value="Monthly Income">Monthly Income Wallet ({userData.monthlyIncome || '$0.00'})</SelectItem>
-                                                <SelectItem value="Yearly Income">Yearly Income Wallet ({userData.oneYearIncome || '$0.00'})</SelectItem>
-                                                <SelectItem value="Monthly Rent">Monthly Rent Wallet ({userData.monthlyRent || '$0.00'})</SelectItem>
+                                                <SelectItem value="Invest Wallet">Invest Wallet ({userData?.investWallet || '$0.00'})</SelectItem>
+                                                <SelectItem value="Monthly Income">Monthly Income Wallet ({userData?.monthlyIncome || '$0.00'})</SelectItem>
+                                                <SelectItem value="Yearly Income">Yearly Income Wallet ({userData?.oneYearIncome || '$0.00'})</SelectItem>
+                                                <SelectItem value="Monthly Rent">Monthly Rent Wallet ({userData?.monthlyRent || '$0.00'})</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>
@@ -353,7 +354,7 @@ ShipVave Team`;
                                         <div className="flex gap-2">
                                             <div className="relative flex-grow">
                                                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                                                <Input id="email" value={userData.email || ''} disabled className="h-12 rounded-full pl-12" />
+                                                <Input id="email" value={userData?.email || ''} disabled className="h-12 rounded-full pl-12" />
                                             </div>
                                             <Button type="button" onClick={handleSendOtp} disabled={otpSent || isSendingOtp} className="h-12 rounded-full">
                                                 {isSendingOtp ? "Sending..." : otpSent ? "OTP Sent" : "Send OTP"}
@@ -443,5 +444,3 @@ ShipVave Team`;
         </UserLayout>
     );
 }
-
-    

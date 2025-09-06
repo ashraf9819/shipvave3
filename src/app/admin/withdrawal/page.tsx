@@ -19,9 +19,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { db } from '@/lib/firebase';
+import { onValue, ref, remove, update } from 'firebase/database';
 
 interface WithdrawalRequest {
-    id: number;
+    id: string;
     userId: string;
     amount: string;
     amountReceived?: string;
@@ -32,7 +34,7 @@ interface WithdrawalRequest {
 }
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
     password?: string;
@@ -47,24 +49,45 @@ export default function UserWithdrawalPage() {
     const [allWithdrawals, setAllWithdrawals] = useState<WithdrawalDetails[]>([]);
     const [filteredWithdrawals, setFilteredWithdrawals] = useState<WithdrawalDetails[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
-    const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
+    const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
     const { toast } = useToast();
 
 
     useEffect(() => {
-        const storedWithdrawals = localStorage.getItem('next-trade-withdrawals');
-        const storedUsers = localStorage.getItem('next-trade-users');
-        
-        const withdrawalsData: WithdrawalRequest[] = storedWithdrawals ? JSON.parse(storedWithdrawals) : [];
-        const users: User[] = storedUsers ? JSON.parse(storedUsers) : [];
+        const withdrawalsRef = ref(db, 'withdrawals');
+        const usersRef = ref(db, 'users');
 
-        const withdrawalsWithUserDetails = withdrawalsData.map(withdrawal => ({
-            ...withdrawal,
-            user: users.find(u => u.id === withdrawal.userId) || null
-        }));
+        onValue(withdrawalsRef, (withdrawalsSnapshot) => {
+            const withdrawalsData = withdrawalsSnapshot.val();
+            if (!withdrawalsData) {
+                setAllWithdrawals([]);
+                setFilteredWithdrawals([]);
+                return;
+            }
 
-        setAllWithdrawals(withdrawalsWithUserDetails);
-        setFilteredWithdrawals(withdrawalsWithUserDetails);
+            const withdrawalsList: WithdrawalRequest[] = Object.keys(withdrawalsData).map(key => ({
+                id: key,
+                ...withdrawalsData[key]
+            }));
+
+            onValue(usersRef, (usersSnapshot) => {
+                const usersData = usersSnapshot.val();
+                if (!usersData) return;
+
+                const usersList: User[] = Object.keys(usersData).map(key => ({
+                    uid: key,
+                    ...usersData[key]
+                }));
+
+                const withdrawalsWithUserDetails = withdrawalsList.map(withdrawal => ({
+                    ...withdrawal,
+                    user: usersList.find(u => u.uid === withdrawal.userId) || null
+                }));
+
+                setAllWithdrawals(withdrawalsWithUserDetails);
+                setFilteredWithdrawals(withdrawalsWithUserDetails);
+            });
+        });
     }, []);
 
      useEffect(() => {
@@ -73,40 +96,34 @@ export default function UserWithdrawalPage() {
             w.user && (
                 w.user.name.toLowerCase().includes(lowercasedQuery) ||
                 w.user.email.toLowerCase().includes(lowercasedQuery) ||
-                w.user.id.toLowerCase().includes(lowercasedQuery)
+                w.user.uid.toLowerCase().includes(lowercasedQuery)
             )
         );
         setFilteredWithdrawals(filtered);
     }, [searchQuery, allWithdrawals]);
 
-    const handleStatusChange = (id: number, newStatus: 'Completed' | 'Rejected') => {
-        const updatedWithdrawals = allWithdrawals.map(w => {
-            if (w.id === id) {
-                return { ...w, status: newStatus };
-            }
-            return w;
-        });
-
-        const rawWithdrawals = updatedWithdrawals.map(({ user, ...rest }) => rest);
-        localStorage.setItem('next-trade-withdrawals', JSON.stringify(rawWithdrawals));
-        setAllWithdrawals(updatedWithdrawals);
-    };
-
-    const handleDeleteWithdrawal = (id: number) => {
-        const updatedWithdrawals = allWithdrawals.filter(w => w.id !== id);
-        const rawWithdrawals = updatedWithdrawals.map(({ user, ...rest }) => rest);
-
-        localStorage.setItem('next-trade-withdrawals', JSON.stringify(rawWithdrawals));
-        setAllWithdrawals(updatedWithdrawals);
-
-        toast({
-            variant: "destructive",
-            title: "Withdrawal Deleted",
-            description: "The withdrawal request has been removed.",
+    const handleStatusChange = (id: string, newStatus: 'Completed' | 'Rejected') => {
+        const withdrawalRef = ref(db, `withdrawals/${id}`);
+        update(withdrawalRef, { status: newStatus }).then(() => {
+             toast({
+                title: `Request ${newStatus}`,
+                description: "The withdrawal request status has been updated.",
+            });
         });
     };
 
-    const togglePasswordVisibility = (id: number) => {
+    const handleDeleteWithdrawal = (id: string) => {
+        const withdrawalRef = ref(db, `withdrawals/${id}`);
+        remove(withdrawalRef).then(() => {
+            toast({
+                variant: "destructive",
+                title: "Withdrawal Deleted",
+                description: "The withdrawal request has been removed.",
+            });
+        });
+    };
+
+    const togglePasswordVisibility = (id: string) => {
         setVisiblePasswords(prev => ({ ...prev, [id]: !prev[id] }));
     };
 
@@ -150,7 +167,7 @@ export default function UserWithdrawalPage() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm mb-4 items-center">
                                             <div><span className="font-semibold">user : name:</span> {withdrawal.user.name}</div>
                                             <div className="break-all"><span className="font-semibold">Email address:</span> {withdrawal.user.email}</div>
-                                            <div className="break-all"><span className="font-semibold">User ID:</span> {withdrawal.user.id}</div>
+                                            <div className="break-all"><span className="font-semibold">User ID:</span> {withdrawal.user.uid}</div>
                                             <div className="flex items-center">
                                                 <span className="font-semibold mr-2">password:</span>
                                                 <span>
@@ -225,5 +242,3 @@ export default function UserWithdrawalPage() {
         </div>
     );
 }
-
-    
