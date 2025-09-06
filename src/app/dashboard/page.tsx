@@ -11,7 +11,6 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { AdsBanner } from "@/components/ads-banner";
 import { auth, db } from "@/lib/firebase";
 import { onValue, ref, update } from "firebase/database";
 
@@ -208,7 +207,6 @@ export default function DashboardPage() {
                 <p className="text-muted-foreground mt-1">Here's your financial summary for today.</p>
             </div>
           <div className="mt-4 md:mt-0">
-             <AdsBanner />
           </div>
         </header>
 
