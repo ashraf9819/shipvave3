@@ -8,7 +8,7 @@ const firebaseConfig = {
   authDomain: "shipvav3.firebaseapp.com",
   databaseURL: "https://shipvav3-default-rtdb.firebaseio.com",
   projectId: "shipvav3",
-  storageBucket: "shipvav3.appspot.com",
+  storageBucket: "shipvav3.firebasestorage.app",
   messagingSenderId: "18800363411",
   appId: "1:18800363411:web:385ee487842c66610f4a66",
   measurementId: "G-FFWLHQSQPX"
