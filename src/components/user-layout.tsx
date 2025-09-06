@@ -17,7 +17,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { ref, onValue } from "firebase/database";
 
 interface UserProfile {
-    id?: string;
+    uid?: string;
     name?: string;
     email?: string;
     avatarUrl?: string;
@@ -36,7 +36,7 @@ export function UserLayout({ children }: { children: React.ReactNode }) {
                 const userRef = ref(db, `users/${firebaseUser.uid}`);
                 onValue(userRef, (snapshot) => {
                     if (snapshot.exists()) {
-                        setUser({ id: firebaseUser.uid, ...snapshot.val() });
+                        setUser({ uid: firebaseUser.uid, ...snapshot.val() });
                     } else {
                         // User exists in auth but not DB, redirect to login to be safe
                         router.replace('/login');
@@ -71,7 +71,7 @@ export function UserLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <Sidebar onLinkClick={handleLinkClick} />
+      <Sidebar user={user} onLinkClick={handleLinkClick} />
         <div className="flex-1 flex flex-col min-w-0">
         <header className="md:hidden flex h-16 items-center justify-between border-b bg-card px-4">
             <div className="w-10">
@@ -82,7 +82,7 @@ export function UserLayout({ children }: { children: React.ReactNode }) {
                         </Button>
                     </SheetTrigger>
                     <SheetContent side="left" className="w-3/4 max-w-xs p-0 border-none">
-                        <NavContent isMobile={true} onLinkClick={handleLinkClick} />
+                        <NavContent user={user} isMobile={true} onLinkClick={handleLinkClick} />
                     </SheetContent>
                 </Sheet>
             </div>

@@ -14,6 +14,8 @@ import { useState, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { SheetClose } from "./ui/sheet";
 import { Logo } from "./logo";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -29,12 +31,11 @@ const navItems = [
 ];
 
 interface UserProfile {
-    id?: string;
+    uid?: string;
     name?: string;
     email?: string;
+    avatarUrl?: string;
 }
-
-const getAvatarStorageKey = (userId: string) => `avatar-for-user-${userId}`;
 
 const NavLink = ({ item, isMobile, onLinkClick }: { item: typeof navItems[0], isMobile: boolean, onLinkClick: (href: string) => void }) => {
   const pathname = usePathname();
@@ -59,10 +60,10 @@ const NavLink = ({ item, isMobile, onLinkClick }: { item: typeof navItems[0], is
   return isMobile ? <SheetClose asChild>{link}</SheetClose> : link;
 };
 
-const UserProfileCard = ({ user, avatarUrl }: { user: UserProfile, avatarUrl?: string }) => (
+const UserProfileCard = ({ user }: { user: UserProfile }) => (
     <div className="flex items-center gap-4 p-4 border-b border-primary-foreground/20 dark:border-gray-800">
         <Avatar className="h-12 w-12 border-2 border-primary-foreground/50">
-            <AvatarImage src={avatarUrl} alt={user.name} />
+            <AvatarImage src={user.avatarUrl} alt={user.name} />
             <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
         </Avatar>
         <div>
@@ -72,29 +73,14 @@ const UserProfileCard = ({ user, avatarUrl }: { user: UserProfile, avatarUrl?: s
     </div>
 );
 
-export const NavContent = ({ isMobile = false, onLinkClick }: { isMobile?: boolean, onLinkClick: (href: string) => void }) => {
+export const NavContent = ({ user, isMobile = false, onLinkClick }: { user: UserProfile | null, isMobile?: boolean, onLinkClick: (href: string) => void }) => {
   const router = useRouter();
-  const [user, setUser] = useState<UserProfile>({});
-  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    const storedUser = localStorage.getItem('next-trade-logged-in-user');
-    if (storedUser) {
-        const parsedUser = JSON.parse(storedUser);
-        setUser(parsedUser);
-        if (parsedUser.id) {
-            const storedAvatar = localStorage.getItem(getAvatarStorageKey(parsedUser.id));
-            if(storedAvatar) {
-                setAvatarUrl(storedAvatar);
-            }
-        }
-    }
-  }, []);
-
+  
   const handleLogout = () => {
-      onLinkClick('/landing');
-      localStorage.removeItem('next-trade-logged-in-user');
-      router.push('/landing');
+      signOut(auth).then(() => {
+        onLinkClick('/landing');
+        router.push('/landing');
+      });
   }
 
   const logoutButton = (
@@ -113,7 +99,7 @@ export const NavContent = ({ isMobile = false, onLinkClick }: { isMobile?: boole
             <Logo className="text-primary-foreground dark:text-white" />
         </header>
 
-        <UserProfileCard user={user} avatarUrl={avatarUrl} />
+        {user && <UserProfileCard user={user} />}
       
         <nav className="flex-grow space-y-2 p-4 overflow-y-auto">
           {navItems.map((item) => <NavLink key={item.href} item={item} isMobile={isMobile} onLinkClick={onLinkClick} />)}
@@ -126,10 +112,10 @@ export const NavContent = ({ isMobile = false, onLinkClick }: { isMobile?: boole
   )
 };
 
-export function Sidebar({ onLinkClick }: { onLinkClick: (href: string) => void }) {
+export function Sidebar({ user, onLinkClick }: { user: UserProfile | null, onLinkClick: (href: string) => void }) {
   return (
     <div className="hidden md:block w-72 border-r bg-primary dark:bg-gray-900">
-        <NavContent onLinkClick={onLinkClick} />
+        <NavContent user={user} onLinkClick={onLinkClick} />
     </div>
   );
 }
