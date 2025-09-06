@@ -17,11 +17,10 @@ import { useTheme } from "next-themes";
 import { Switch } from "@/components/ui/switch";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { ref, onValue } from "firebase/database";
+import { ref, onValue, update } from "firebase/database";
 
 interface UserProfile {
     uid?: string;
-    id?: string;
     name?: string;
     email?: string;
     mobile?: string;
@@ -32,12 +31,11 @@ interface UserProfile {
     avatarUrl?: string; 
 }
 
-const getAvatarStorageKey = (userId: string) => `avatar-for-user-${userId}`;
-
 export default function ProfilePage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<UserProfile>({});
+    const [referredUsers, setReferredUsers] = useState([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { theme, setTheme } = useTheme();
 
@@ -49,6 +47,21 @@ export default function ProfilePage() {
                     if (snapshot.exists()) {
                         const userData = snapshot.val();
                         setUser({ uid: firebaseUser.uid, ...userData });
+                        
+                        // Fetch referred users
+                        if (userData.referralId) {
+                            const allUsersRef = ref(db, 'users');
+                            onValue(allUsersRef, (allUsersSnapshot) => {
+                                const allUsers = allUsersSnapshot.val();
+                                const referred = [];
+                                for(const key in allUsers) {
+                                    if(allUsers[key].referredBy === userData.referralId) {
+                                        referred.push(allUsers[key]);
+                                    }
+                                }
+                                setReferredUsers(referred);
+                            });
+                        }
                     }
                 });
             } else {
@@ -71,18 +84,21 @@ export default function ProfilePage() {
                 const newAvatarUrl = reader.result as string;
                 
                 try {
-                    // In a real app, you'd upload this to Firebase Storage.
-                    // For now, we'll use localStorage for simplicity.
-                    const avatarKey = getAvatarStorageKey(user.uid!);
-                    localStorage.setItem(avatarKey, newAvatarUrl);
-                    
-                    setUser(prev => ({...prev, avatarUrl: newAvatarUrl}));
-                    
-                    toast({
-                        title: "Avatar Updated",
-                        description: "Your profile picture has been changed.",
-                    });
-
+                    const userRef = ref(db, `users/${user.uid}`);
+                    update(userRef, { avatarUrl: newAvatarUrl })
+                        .then(() => {
+                             toast({
+                                title: "Avatar Updated",
+                                description: "Your profile picture has been changed.",
+                            });
+                        })
+                        .catch((error) => {
+                             toast({
+                                variant: "destructive",
+                                title: "Upload Failed",
+                                description: "There was an error saving your new avatar.",
+                            });
+                        });
                 } catch (error) {
                      if (error instanceof DOMException && error.name === 'QuotaExceededError') {
                         toast({
@@ -216,7 +232,7 @@ export default function ProfilePage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="rounded-lg bg-muted/50 p-4 text-center space-y-2">
-                                <p className="text-2xl font-bold">{user.totalReferrals || 0}</p>
+                                <p className="text-2xl font-bold">{referredUsers.length || 0}</p>
                                 <p className="text-sm text-muted-foreground">Total Referrals</p>
                                 <Button asChild variant="link" size="sm">
                                     <Link href="/referrals">
@@ -247,3 +263,4 @@ export default function ProfilePage() {
         </UserLayout>
     );
 }
+
