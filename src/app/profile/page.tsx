@@ -184,6 +184,15 @@ export default function ProfilePage() {
                                 <Label htmlFor="country">Country</Label>
                                 <Input id="country" value={user.country || ''} disabled />
                             </div>
+                             <div className="space-y-2 md:col-span-2">
+                                <Label htmlFor="userId">User ID</Label>
+                                <div className="relative">
+                                    <Input id="userId" value={user.uid || ""} readOnly className="pr-10 bg-muted/50 font-mono" />
+                                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => user.uid && navigator.clipboard.writeText(user.uid)}>
+                                        <Copy className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            </div>
                         </div>
                     </CardContent>
                 </Card>
