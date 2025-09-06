@@ -12,8 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Trash2, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { auth, db } from '@/lib/firebase';
-import { onValue, ref, push, remove, query, orderByChild, equalTo, Unsubscribe } from 'firebase/database';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { onValue, ref, push, remove, query, orderByChild, equalTo } from 'firebase/database';
+import type { Unsubscribe, User as FirebaseUser } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 
 
 interface User {
@@ -31,49 +32,41 @@ interface WalletAddress {
 export default function WalletPage() {
   const { toast } = useToast();
   const [addresses, setAddresses] = useState<WalletAddress[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [newAddress, setNewAddress] = useState('');
   const [newWalletType, setNewWalletType] = useState('');
 
   useEffect(() => {
-    let unsubscribeDB: Unsubscribe | null = null;
+    const unsubscribeAuth: Unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+    });
+    return () => unsubscribeAuth();
+  }, []);
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (user: FirebaseUser | null) => {
-      // Clean up previous DB listener if user changes
-      if (unsubscribeDB) {
-        unsubscribeDB();
-      }
+  useEffect(() => {
+    if (!currentUser) {
+      setAddresses([]);
+      return;
+    }
 
-      if (user) {
-        setCurrentUser({ uid: user.uid });
-        const addressesRef = ref(db, 'walletAddresses');
-        const userAddressesQuery = query(addressesRef, orderByChild('userId'), equalTo(user.uid));
-        
-        unsubscribeDB = onValue(userAddressesQuery, (snapshot) => {
-            const addressesData = snapshot.val();
-            if (addressesData) {
-                const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
-                    id: key,
-                    ...addressesData[key]
-                }));
-                setAddresses(addressesList);
-            } else {
-                setAddresses([]);
-            }
-        });
-      } else {
-        setCurrentUser(null);
-        setAddresses([]);
-      }
+    const addressesRef = ref(db, 'walletAddresses');
+    const userAddressesQuery = query(addressesRef, orderByChild('userId'), equalTo(currentUser.uid));
+
+    const unsubscribeDB = onValue(userAddressesQuery, (snapshot) => {
+        const addressesData = snapshot.val();
+        if (addressesData) {
+            const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
+                id: key,
+                ...addressesData[key]
+            }));
+            setAddresses(addressesList);
+        } else {
+            setAddresses([]);
+        }
     });
 
-    return () => {
-      unsubscribeAuth();
-      if (unsubscribeDB) {
-        unsubscribeDB();
-      }
-    };
-  }, []);
+    return () => unsubscribeDB();
+  }, [currentUser]);
   
   const handleAddAddress = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
