@@ -336,7 +336,7 @@ export default function WithdrawalPage() {
                                                         <SelectItem key={addr.id} value={addr.address}>{addr.walletType}: {addr.address}</SelectItem>
                                                     ))
                                                 ) : (
-                                                    <SelectItem value="" disabled>No addresses saved. Please add one in the Wallet page.</SelectItem>
+                                                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No addresses saved. Please add one in the Wallet page.</div>
                                                 )}
                                             </SelectContent>
                                         </Select>
