@@ -121,6 +121,8 @@ export default function WithdrawalPage() {
 
             } else {
                 setUserData(null);
+                setSavedAddresses([]);
+                setWithdrawalHistory([]);
             }
         });
         return () => unsubscribeAuth();
@@ -329,9 +331,13 @@ export default function WithdrawalPage() {
                                                 <SelectValue placeholder="Select Address" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {savedAddresses.map(addr => (
-                                                     <SelectItem key={addr.id} value={addr.address}>{addr.walletType}: {addr.address}</SelectItem>
-                                                ))}
+                                                {savedAddresses.length > 0 ? (
+                                                    savedAddresses.map(addr => (
+                                                        <SelectItem key={addr.id} value={addr.address}>{addr.walletType}: {addr.address}</SelectItem>
+                                                    ))
+                                                ) : (
+                                                    <SelectItem value="" disabled>No addresses saved. Please add one in the Wallet page.</SelectItem>
+                                                )}
                                             </SelectContent>
                                         </Select>
                                     </div>
