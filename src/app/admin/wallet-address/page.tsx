@@ -8,18 +8,17 @@ import { Search, Copy } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-
-const WALLET_ADDRESS_STORAGE_KEY = 'next-trade-wallet-addresses';
-const USERS_STORAGE_KEY = 'next-trade-users';
+import { db } from '@/lib/firebase';
+import { onValue, ref } from 'firebase/database';
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
 }
 
 interface WalletAddress {
-    id: number;
+    id: string;
     userId: string;
     walletType: string;
     address: string;
@@ -34,16 +33,40 @@ export default function AdminWalletAddressPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const storedAddresses: WalletAddress[] = JSON.parse(localStorage.getItem(WALLET_ADDRESS_STORAGE_KEY) || '[]');
-        const allUsers: User[] = JSON.parse(localStorage.getItem(USERS_STORAGE_KEY) || '[]');
-        
-        const addressesWithUserDetails = storedAddresses.map(address => {
-            const user = allUsers.find(u => u.id === address.userId);
-            return { ...address, user: user || { id: address.userId, name: 'Unknown', email: 'N/A' } };
-        });
+        const addressesRef = ref(db, 'walletAddresses');
+        const usersRef = ref(db, 'users');
 
-        setAllAddresses(addressesWithUserDetails);
-        setFilteredAddresses(addressesWithUserDetails);
+        onValue(addressesRef, (addressesSnapshot) => {
+            const addressesData = addressesSnapshot.val();
+            if (!addressesData) {
+                setAllAddresses([]);
+                setFilteredAddresses([]);
+                return;
+            }
+
+            const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
+                id: key,
+                ...addressesData[key]
+            }));
+
+            onValue(usersRef, (usersSnapshot) => {
+                const usersData = usersSnapshot.val();
+                if (!usersData) return;
+
+                const usersList: User[] = Object.keys(usersData).map(key => ({
+                    uid: key,
+                    ...usersData[key]
+                }));
+                
+                const addressesWithUserDetails = addressesList.map(address => {
+                    const user = usersList.find(u => u.uid === address.userId);
+                    return { ...address, user: user || { uid: address.userId, name: 'Unknown', email: 'N/A' } };
+                });
+
+                setAllAddresses(addressesWithUserDetails);
+                setFilteredAddresses(addressesWithUserDetails);
+            });
+        });
     }, []);
 
     useEffect(() => {
@@ -129,5 +152,3 @@ export default function AdminWalletAddressPage() {
         </div>
     );
 }
-
-    

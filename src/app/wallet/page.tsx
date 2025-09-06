@@ -11,15 +11,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Trash2, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { auth, db } from '@/lib/firebase';
+import { onValue, ref, push, remove, query, orderByChild, equalTo } from 'firebase/database';
+import { onAuthStateChanged } from 'firebase/auth';
 
-const WALLET_ADDRESS_STORAGE_KEY = 'next-trade-wallet-addresses';
 
 interface User {
-    id: string;
+    uid: string;
 }
 
 interface WalletAddress {
-    id: number;
+    id: string;
     userId: string;
     walletType: string;
     address: string;
@@ -32,15 +34,31 @@ export default function WalletPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('next-trade-logged-in-user');
-    if (storedUser) {
-        const user = JSON.parse(storedUser);
-        setCurrentUser(user);
-        
-        const allAddresses: WalletAddress[] = JSON.parse(localStorage.getItem(WALLET_ADDRESS_STORAGE_KEY) || '[]');
-        const userAddresses = allAddresses.filter(addr => addr.userId === user.id);
-        setAddresses(userAddresses);
-    }
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            setCurrentUser({ uid: user.uid });
+            const addressesRef = ref(db, 'walletAddresses');
+            const userAddressesQuery = query(addressesRef, orderByChild('userId'), equalTo(user.uid));
+            
+            onValue(userAddressesQuery, (snapshot) => {
+                const addressesData = snapshot.val();
+                if (addressesData) {
+                    const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
+                        id: key,
+                        ...addressesData[key]
+                    }));
+                    setAddresses(addressesList);
+                } else {
+                    setAddresses([]);
+                }
+            });
+        } else {
+            setCurrentUser(null);
+            setAddresses([]);
+        }
+    });
+
+    return () => unsubscribe();
   }, []);
   
   const handleAddAddress = (e: React.FormEvent<HTMLFormElement>) => {
@@ -60,31 +78,30 @@ export default function WalletPage() {
         return;
     }
 
-    const allAddresses: WalletAddress[] = JSON.parse(localStorage.getItem(WALLET_ADDRESS_STORAGE_KEY) || '[]');
+    const addressesRef = ref(db, 'walletAddresses');
 
-    const newAddress: WalletAddress = {
-      id: allAddresses.length > 0 ? Math.max(...allAddresses.map(addr => addr.id)) + 1 : 1,
-      userId: currentUser.id,
+    const newAddress = {
+      userId: currentUser.uid,
       walletType,
       address,
       createdAt: new Date().toLocaleString(),
     };
     
-    const updatedAddresses = [...allAddresses, newAddress];
-    localStorage.setItem(WALLET_ADDRESS_STORAGE_KEY, JSON.stringify(updatedAddresses));
-    setAddresses(prev => [...prev, newAddress]);
-
-    toast({ title: "Success", description: "New wallet address added." });
-    e.currentTarget.reset();
+    push(addressesRef, newAddress).then(() => {
+        toast({ title: "Success", description: "New wallet address added." });
+        (e.target as HTMLFormElement).reset();
+    }).catch((error) => {
+         toast({ title: "Error", description: "Failed to add address.", variant: "destructive" });
+    });
   };
 
-  const handleDeleteAddress = (id: number) => {
-    const allAddresses: WalletAddress[] = JSON.parse(localStorage.getItem(WALLET_ADDRESS_STORAGE_KEY) || '[]');
-    const updatedAddresses = allAddresses.filter(addr => addr.id !== id);
-    localStorage.setItem(WALLET_ADDRESS_STORAGE_KEY, JSON.stringify(updatedAddresses));
-    
-    setAddresses(addresses.filter(addr => addr.id !== id));
-    toast({ title: "Success", description: "Wallet address removed.", variant: "destructive" });
+  const handleDeleteAddress = (id: string) => {
+    const addressRef = ref(db, `walletAddresses/${id}`);
+    remove(addressRef).then(() => {
+        toast({ title: "Success", description: "Wallet address removed.", variant: "destructive" });
+    }).catch((error) => {
+        toast({ title: "Error", description: "Failed to remove address.", variant: "destructive" });
+    })
   }
 
   return (
@@ -158,5 +175,3 @@ export default function WalletPage() {
     </UserLayout>
   );
 }
-
-    
