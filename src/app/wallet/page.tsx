@@ -152,21 +152,32 @@ export default function WalletPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {addresses.map((addr) => (
-                                <TableRow key={addr.id}>
-                                    <TableCell>{addr.walletType}</TableCell>
-                                    <TableCell className="font-code text-xs break-all">{addr.address}</TableCell>
-                                    <TableCell>{addr.createdAt}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon" onClick={() => navigator.clipboard.writeText(addr.address)}>
-                                            <Copy className="h-4 w-4" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(addr.id)} className="text-destructive hover:text-destructive">
-                                            <Trash2 className="h-4 w-4" />
-                                        </Button>
+                            {addresses.length > 0 ? (
+                                addresses.map((addr) => (
+                                    <TableRow key={addr.id}>
+                                        <TableCell>{addr.walletType}</TableCell>
+                                        <TableCell className="font-code text-xs break-all">{addr.address}</TableCell>
+                                        <TableCell>{addr.createdAt}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="ghost" size="icon" onClick={() => {
+                                                navigator.clipboard.writeText(addr.address);
+                                                toast({title: "Copied!", description: "Address copied to clipboard."});
+                                            }}>
+                                                <Copy className="h-4 w-4" />
+                                            </Button>
+                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(addr.id)} className="text-destructive hover:text-destructive">
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                                        No addresses saved yet.
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            )}
                         </TableBody>
                     </Table>
                 </CardContent>
