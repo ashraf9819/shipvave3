@@ -32,6 +32,8 @@ export default function WalletPage() {
   const { toast } = useToast();
   const [addresses, setAddresses] = useState<WalletAddress[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [newAddress, setNewAddress] = useState('');
+  const [newWalletType, setNewWalletType] = useState('');
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -69,27 +71,24 @@ export default function WalletPage() {
         return;
     }
     
-    const formData = new FormData(e.currentTarget);
-    const walletType = formData.get('walletType') as string;
-    const address = formData.get('address') as string;
-
-    if (!walletType || !address) {
+    if (!newWalletType || !newAddress) {
         toast({ title: "Error", description: "Please fill all fields.", variant: "destructive" });
         return;
     }
 
     const addressesRef = ref(db, 'walletAddresses');
 
-    const newAddress = {
+    const newAddressData = {
       userId: currentUser.uid,
-      walletType,
-      address,
+      walletType: newWalletType,
+      address: newAddress,
       createdAt: new Date().toLocaleString(),
     };
     
-    push(addressesRef, newAddress).then(() => {
+    push(addressesRef, newAddressData).then(() => {
         toast({ title: "Success", description: "New wallet address added." });
-        (e.target as HTMLFormElement).reset();
+        setNewAddress('');
+        setNewWalletType('');
     }).catch((error) => {
          toast({ title: "Error", description: "Failed to add address.", variant: "destructive" });
     });
@@ -117,7 +116,7 @@ export default function WalletPage() {
                     <form onSubmit={handleAddAddress} className="flex flex-col md:flex-row items-end gap-4">
                         <div className="space-y-2 w-full md:w-auto md:flex-1">
                             <Label htmlFor="walletType">Select Wallet</Label>
-                            <Select name="walletType" required>
+                            <Select name="walletType" required value={newWalletType} onValueChange={setNewWalletType}>
                                 <SelectTrigger id="walletType">
                                     <SelectValue placeholder="Select a wallet" />
                                 </SelectTrigger>
@@ -130,7 +129,15 @@ export default function WalletPage() {
                         </div>
                         <div className="space-y-2 flex-1 w-full">
                             <Label htmlFor="address">Address</Label>
-                            <Input id="address" name="address" placeholder="Enter Wallet Address" required className="font-code" />
+                            <Input 
+                                id="address" 
+                                name="address" 
+                                placeholder="Enter Wallet Address" 
+                                required 
+                                className="font-code" 
+                                value={newAddress}
+                                onChange={(e) => setNewAddress(e.target.value)}
+                            />
                         </div>
                         <Button type="submit" className="bg-accent hover:bg-accent/90 text-white font-bold w-full md:w-auto">Add</Button>
                     </form>
