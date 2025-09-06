@@ -12,6 +12,8 @@ import { Calendar as CalendarIcon, Sparkles, Trash2, Upload, Paperclip, Link as 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { auth, db } from '@/lib/firebase';
+import { onValue, ref, push } from 'firebase/database';
 
 const DEPOSIT_SETTINGS_KEY = 'next-trade-deposit-settings';
 const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
@@ -53,7 +55,7 @@ const DepositInfo = ({ network, address, qrCodeUrl }: { network: string; address
 };
 
 interface DepositRequest {
-    id: number;
+    id: string;
     userId: string;
     amount: string;
     usdtAmount?: string;
@@ -66,7 +68,7 @@ interface DepositRequest {
 }
 
 interface User {
-    id: string;
+    uid: string;
     name?: string;
 }
 
@@ -91,16 +93,34 @@ export default function PremiumDepositPage() {
             setDepositSettings(JSON.parse(storedSettings));
         }
 
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
-        }
+        const unsubscribeAuth = auth.onAuthStateChanged(user => {
+            if (user) {
+                const userRef = ref(db, `users/${user.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        setCurrentUser({ uid: user.uid, ...snapshot.val() });
+                    }
+                });
 
-        const allDeposits: DepositRequest[] = JSON.parse(localStorage.getItem('next-trade-deposits') || '[]');
-        if (storedUser) {
-            const userId = JSON.parse(storedUser).id;
-            setHistory(allDeposits.filter(d => d.userId === userId && d.type === 'Premium'));
-        }
+                const depositsRef = ref(db, 'deposits');
+                onValue(depositsRef, (snapshot) => {
+                    const allDepositsData = snapshot.val();
+                    if (allDepositsData) {
+                        const allDeposits: DepositRequest[] = Object.keys(allDepositsData).map(key => ({
+                            id: key,
+                            ...allDepositsData[key]
+                        }));
+                        const userDeposits = allDeposits.filter(d => d.userId === user.uid && d.type === 'Premium');
+                        setHistory(userDeposits);
+                    }
+                });
+
+            } else {
+                setCurrentUser(null);
+            }
+        });
+        
+        return () => unsubscribeAuth();
     }, []);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -147,11 +167,8 @@ export default function PremiumDepositPage() {
             return;
         }
 
-        const allDeposits: DepositRequest[] = JSON.parse(localStorage.getItem('next-trade-deposits') || '[]');
-
-        const newRequest: DepositRequest = {
-            id: allDeposits.length > 0 ? Math.max(...allDeposits.map(req => req.id)) + 1 : 1,
-            userId: currentUser.id,
+        const newRequest: Omit<DepositRequest, 'id'> = {
+            userId: currentUser.uid,
             usdtAmount: `$${usdtAmount}`,
             amount: `$${calculatedAmount}`,
             wallet: 'Premium Wallet',
@@ -161,33 +178,38 @@ export default function PremiumDepositPage() {
             type: 'Premium',
             slip: fileDataUrl
         };
-
-        const updatedDeposits = [...allDeposits, newRequest];
-        localStorage.setItem('next-trade-deposits', JSON.stringify(updatedDeposits));
-        setHistory(prevHistory => [newRequest, ...prevHistory]);
-
-        toast({
-            title: "Request Submitted",
-            description: "Your premium deposit request has been successfully submitted.",
-        });
-
-        // Add to rotating messages
-        const storedMessages = localStorage.getItem(MESSAGE_STORAGE_KEY);
-        let messages = storedMessages ? JSON.parse(storedMessages) : [];
-        const newMessage = {
-            id: messages.length > 0 ? Math.max(...messages.map((m: any) => m.id)) + 1 : 1,
-            content: `${currentUser.name || 'A user'} just made a premium deposit of $${usdtAmount}.`
-        };
-        messages.push(newMessage);
-        localStorage.setItem(MESSAGE_STORAGE_KEY, JSON.stringify(messages));
         
-        // Reset form
-        setUsdtAmount('');
-        setTxHash('');
-        setPaymentDate('');
-        setFileName("No file chosen");
-        setFileDataUrl(null);
-        (e.target as HTMLFormElement).reset();
+        const depositsRef = ref(db, 'deposits');
+        push(depositsRef, newRequest)
+            .then(() => {
+                toast({
+                    title: "Request Submitted",
+                    description: "Your premium deposit request has been successfully submitted.",
+                });
+
+                const messagesRef = ref(db, 'messages');
+                const newMessage = {
+                    content: `${currentUser.name || 'A user'} just deposited $${usdtAmount} into their Premium Wallet.`,
+                    timestamp: Date.now(),
+                };
+                push(messagesRef, newMessage);
+
+                // Reset form
+                setUsdtAmount('');
+                setTxHash('');
+                setPaymentDate('');
+                setFileName("No file chosen");
+                setFileDataUrl(null);
+                const fileInput = document.getElementById('slip-file') as HTMLInputElement;
+                if (fileInput) fileInput.value = '';
+            })
+            .catch((error) => {
+                 toast({
+                    variant: "destructive",
+                    title: "Submission Failed",
+                    description: "There was an error submitting your request. Please try again.",
+                });
+            });
     };
 
     const handlePaste = async () => {
@@ -379,5 +401,3 @@ export default function PremiumDepositPage() {
     </UserLayout>
   );
 }
-
-    
