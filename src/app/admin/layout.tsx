@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, User, BarChart, X, Menu, Shield, Infinity as InfinityIcon, Landmark, QrCode, Database, Settings, Headset, Wallet as WalletIcon, Mail, UserCircle, Megaphone, Timer } from "lucide-react";
+import { LogOut, User, BarChart, X, Menu, Shield, Infinity as InfinityIcon, Landmark, QrCode, Database, Settings, Headset, Wallet as WalletIcon, Mail, UserCircle, Megaphone, Timer, Gem } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { useEffect, useState } from "react";
@@ -16,6 +16,7 @@ import { ref, onValue, get } from 'firebase/database';
 const navItems = [
   { href: "/admin/dashboard", icon: BarChart, label: "User Dashboard" },
   { href: "/admin/deposit", icon: Landmark, label: "User Deposit" },
+  { href: "/admin/premium-deposit", icon: Gem, label: "Premium Deposit" },
   { href: "/admin/withdrawal", icon: User, label: "User Withdrawal" },
   { href: "/admin/wallet-address", icon: WalletIcon, label: "User Wallet Address" },
   { href: "/admin/customer-report", icon: Headset, label: "Customer Report" },
