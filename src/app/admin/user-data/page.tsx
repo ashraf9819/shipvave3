@@ -21,10 +21,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { db } from '@/lib/firebase';
+import { onValue, ref, remove } from 'firebase/database';
 
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
     mobile: string;
@@ -41,6 +43,7 @@ interface User {
     referredBy?: string; // ID of the user who referred this user
     containerWallet?: string;
     monthlyRent?: string;
+    avatarUrl?: string;
 }
 
 interface Transfer {
@@ -57,10 +60,7 @@ interface Transfer {
 interface UserData extends User {
     transfersMade: Transfer[];
     referredUsers: User[];
-    avatarUrl?: string;
 }
-
-const getAvatarStorageKey = (userId: string) => `avatar-for-user-${userId}`;
 
 export default function UserDataPage() {
     const [allUserData, setAllUserData] = useState<UserData[]>([]);
@@ -70,52 +70,54 @@ export default function UserDataPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const allUsers: User[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-        const allRegularTransfers: Transfer[] = JSON.parse(localStorage.getItem('next-trade-transfers') || '[]');
-        const allPremiumTransfers: Transfer[] = JSON.parse(localStorage.getItem('next-trade-premium-transfers') || '[]');
-        const allTransfers = [...allRegularTransfers, ...allPremiumTransfers];
-
-        const usersWithDetails = allUsers.map(user => {
-            const transfersMade = allTransfers.filter(t => t.fromUserId === user.id);
-            const referredUsers = allUsers.filter(u => u.referredBy === user.referralId);
-            const avatarUrl = localStorage.getItem(getAvatarStorageKey(user.id));
-
-            return {
-                ...user,
-                transfersMade,
-                referredUsers,
-                avatarUrl: avatarUrl || undefined
-            };
+        const usersRef = ref(db, 'users');
+        onValue(usersRef, (snapshot) => {
+            const usersData = snapshot.val();
+            if (usersData) {
+                const allUsers: User[] = Object.keys(usersData).map(key => ({
+                    uid: key,
+                    ...usersData[key]
+                }));
+                
+                // For simplicity, we are not fetching transfers or referrals in this view for now
+                // as it would require more complex data fetching logic.
+                const usersWithDetails = allUsers.map(user => ({
+                    ...user,
+                    transfersMade: [], // Placeholder
+                    referredUsers: allUsers.filter(u => u.referredBy === user.referralId) // Simple referral fetch
+                }));
+                
+                setAllUserData(usersWithDetails);
+                setFilteredUserData(usersWithDetails);
+            }
         });
-
-        setAllUserData(usersWithDetails);
-        setFilteredUserData(usersWithDetails);
     }, []);
     
     useEffect(() => {
         const lowercasedQuery = searchQuery.toLowerCase();
         const filtered = allUserData.filter(user => 
             user.name.toLowerCase().includes(lowercasedQuery) ||
-            user.email.toLowerCase().includes(lowercasedQuery) ||
-            user.id.toLowerCase().includes(lowercasedQuery)
+            user.email.toLowerCase().includes(lowercasedQuery)
         );
         setFilteredUserData(filtered);
     }, [searchQuery, allUserData]);
 
     const handleDeleteUser = (userId: string) => {
-        const updatedUsers = allUserData.filter(user => user.id !== userId);
-        setAllUserData(updatedUsers);
-
-        // We only need the core user properties for the 'next-trade-users' storage
-        const usersToStore = updatedUsers.map(({ transfersMade, referredUsers, avatarUrl, ...user }) => user);
-        localStorage.setItem('next-trade-users', JSON.stringify(usersToStore));
-        localStorage.removeItem(getAvatarStorageKey(userId));
-        
-        toast({
-            variant: "destructive",
-            title: "User Deleted",
-            description: "The user has been permanently removed.",
-        });
+        const userRef = ref(db, `users/${userId}`);
+        remove(userRef).then(() => {
+            toast({
+                variant: "destructive",
+                title: "User Deleted",
+                description: "The user has been permanently removed.",
+            });
+             // The onValue listener will automatically update the state
+        }).catch(error => {
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Failed to delete user.",
+            });
+        })
     };
 
     const togglePasswordVisibility = (userId: string) => {
@@ -129,7 +131,7 @@ export default function UserDataPage() {
                 <div className="relative w-full max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search by name, email, or ID..." 
+                        placeholder="Search by name, email..." 
                         className="h-12 rounded-full bg-background pl-10"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -147,7 +149,7 @@ export default function UserDataPage() {
             ) : (
                 <div className="space-y-6">
                     {filteredUserData.map((user) => (
-                        <Card key={user.id} className="shadow-md">
+                        <Card key={user.uid} className="shadow-md">
                             <CardHeader className="flex flex-row items-start justify-between">
                                 <div className="flex items-center gap-4">
                                     <Avatar className="h-12 w-12">
@@ -172,7 +174,7 @@ export default function UserDataPage() {
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                             <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleDeleteUser(user.id)}>
+                                            <AlertDialogAction onClick={() => handleDeleteUser(user.uid)}>
                                                 Delete
                                             </AlertDialogAction>
                                         </AlertDialogFooter>
@@ -184,14 +186,13 @@ export default function UserDataPage() {
                                 <div className="space-y-2">
                                     <h3 className="font-semibold">Basic Information</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm p-4 border rounded-lg">
-                                        <div><span className="font-medium text-muted-foreground">User ID:</span> {user.id}</div>
                                         <div><span className="font-medium text-muted-foreground">Email:</span> {user.email}</div>
                                         <div><span className="font-medium text-muted-foreground">Phone:</span> {user.mobile}</div>
                                         <div className="flex items-center gap-2">
                                             <span className="font-medium text-muted-foreground">Password:</span>
-                                            <span>{visiblePasswords[user.id] ? user.password : '••••••••'}</span>
-                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => togglePasswordVisibility(user.id)}>
-                                                {visiblePasswords[user.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            <span>{visiblePasswords[user.uid] ? user.password : '••••••••'}</span>
+                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => togglePasswordVisibility(user.uid)}>
+                                                {visiblePasswords[user.uid] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                             </Button>
                                         </div>
                                     </div>
@@ -274,8 +275,8 @@ export default function UserDataPage() {
                                             <h4 className="font-medium mt-2 mb-1">Referred Users:</h4>
                                             <div className="grid gap-2">
                                                 {user.referredUsers.map(referredUser => (
-                                                    <div key={referredUser.id} className="text-xs text-muted-foreground p-3 border rounded-lg bg-muted/50">
-                                                        <p className="font-semibold text-foreground">{referredUser.name} <span className="font-mono">({referredUser.id})</span></p>
+                                                    <div key={referredUser.uid} className="text-xs text-muted-foreground p-3 border rounded-lg bg-muted/50">
+                                                        <p className="font-semibold text-foreground">{referredUser.name}</p>
                                                         <div className="grid grid-cols-2 gap-x-4 mt-1">
                                                             <p>Invest Wallet: <span className="font-medium text-foreground">{referredUser.investWallet || '$0.00'}</span></p>
                                                             <p>Premium Wallet: <span className="font-medium text-foreground">{referredUser.investWalletPremium || '$0.00'}</span></p>
