@@ -12,6 +12,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Trash2, Eye, EyeOff, Search } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { db } from '@/lib/firebase';
+import { onValue, ref, update, remove } from 'firebase/database';
 
 interface DepositRequest {
     id: number;
@@ -27,7 +29,7 @@ interface DepositRequest {
 }
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
     password?: string;
@@ -49,117 +51,115 @@ export default function UserDepositPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const storedDeposits = localStorage.getItem('next-trade-deposits');
-        const storedUsers = localStorage.getItem('next-trade-users');
-        
-        const depositsData: DepositRequest[] = storedDeposits ? JSON.parse(storedDeposits) : [];
-        const usersData: User[] = storedUsers ? JSON.parse(storedUsers) : [];
+        const depositsRef = ref(db, 'deposits');
+        const usersRef = ref(db, 'users');
 
-        const depositsByUser = depositsData.reduce((acc, deposit) => {
-            if (!acc[deposit.userId]) {
-                acc[deposit.userId] = [];
+        onValue(depositsRef, (depositsSnapshot) => {
+            const depositsData = depositsSnapshot.val();
+            if (!depositsData) {
+                setAllUserDeposits([]);
+                setFilteredUserDeposits([]);
+                return;
             }
-            acc[deposit.userId].push(deposit);
-            return acc;
-        }, {} as Record<string, DepositRequest[]>);
 
-        const depositsWithUserDetails = Object.keys(depositsByUser).map(userId => {
-            const user = usersData.find(u => u.id === userId);
-            return user ? { user, deposits: depositsByUser[userId] } : null;
-        }).filter(Boolean) as UserDeposits[];
-        
-        setAllUserDeposits(depositsWithUserDetails);
-        setFilteredUserDeposits(depositsWithUserDetails);
+            const depositsList: DepositRequest[] = Object.keys(depositsData).map(key => ({
+                id: key,
+                ...depositsData[key]
+            }));
+
+            onValue(usersRef, (usersSnapshot) => {
+                const usersData = usersSnapshot.val();
+                if (!usersData) return;
+                 const usersList: User[] = Object.keys(usersData).map(key => ({
+                    uid: key,
+                    ...usersData[key]
+                }));
+                
+                const depositsByUser = depositsList.reduce((acc, deposit) => {
+                    if (!acc[deposit.userId]) {
+                        acc[deposit.userId] = [];
+                    }
+                    acc[deposit.userId].push(deposit);
+                    return acc;
+                }, {} as Record<string, DepositRequest[]>);
+
+                const depositsWithUserDetails = Object.keys(depositsByUser).map(userId => {
+                    const user = usersList.find(u => u.uid === userId);
+                    return user ? { user, deposits: depositsByUser[userId] } : null;
+                }).filter(Boolean) as UserDeposits[];
+
+                setAllUserDeposits(depositsWithUserDetails);
+                setFilteredUserDeposits(depositsWithUserDetails);
+            });
+        });
     }, []);
+
 
     useEffect(() => {
         const lowercasedQuery = searchQuery.toLowerCase();
         const filtered = allUserDeposits.filter(({ user }) => 
             user.name.toLowerCase().includes(lowercasedQuery) ||
             user.email.toLowerCase().includes(lowercasedQuery) ||
-            user.id.toLowerCase().includes(lowercasedQuery)
+            user.uid.toLowerCase().includes(lowercasedQuery)
         );
         setFilteredUserDeposits(filtered);
     }, [searchQuery, allUserDeposits]);
 
     const handleStatusChange = (depositId: number, newStatus: 'Completed' | 'Rejected') => {
-        let depositToUpdate: DepositRequest | null = null;
+        const depositRef = ref(db, `deposits/${depositId}`);
+        const depositToUpdate = allUserDeposits.flatMap(ud => ud.deposits).find(d => d.id === depositId);
         
-        const updatedUserDeposits = allUserDeposits.map(ud => ({
-            ...ud,
-            deposits: ud.deposits.map(d => {
-                if (d.id === depositId) {
-                    depositToUpdate = { ...d, status: newStatus };
-                    return depositToUpdate;
-                }
-                return d;
-            })
-        }));
-
-        setAllUserDeposits(updatedUserDeposits);
-
-        const allDeposits = updatedUserDeposits.flatMap(ud => ud.deposits);
-        localStorage.setItem('next-trade-deposits', JSON.stringify(allDeposits));
+        if (!depositToUpdate) return;
         
-        if (newStatus === 'Completed' && depositToUpdate && depositToUpdate.usdtAmount) {
-            const allUsers: User[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-            const userIndex = allUsers.findIndex(u => u.id === depositToUpdate!.userId);
+        update(depositRef, { status: newStatus }).then(() => {
+            if (newStatus === 'Completed' && depositToUpdate && depositToUpdate.usdtAmount) {
+                const userRef = ref(db, `users/${depositToUpdate.userId}`);
+                const userDeposits = allUserDeposits.find(ud => ud.user.uid === depositToUpdate.userId);
+                if (!userDeposits) return;
 
-            if (userIndex !== -1) {
-                const userToUpdate = { ...allUsers[userIndex] };
+                const userToUpdate = userDeposits.user;
                 const depositAmount = parseFloat(depositToUpdate.usdtAmount.replace('$', '').replace(/,/g, ''));
-
+                
                 if (!isNaN(depositAmount)) {
-                    if (depositToUpdate.type === 'Regular') {
+                    let newBalance = 0;
+                    let walletKey = '';
+                     if (depositToUpdate.type === 'Regular') {
+                        walletKey = 'investWallet';
                         const currentBalance = parseFloat(userToUpdate.investWallet?.replace('$', '').replace(/,/g, '') || '0');
-                        userToUpdate.investWallet = `$${(currentBalance + depositAmount).toFixed(2)}`;
+                        newBalance = currentBalance + depositAmount;
                     } else if (depositToUpdate.type === 'Premium') {
+                        walletKey = 'investWalletPremium';
                         const currentBalance = parseFloat(userToUpdate.investWalletPremium?.replace('$', '').replace(/,/g, '') || '0');
-                        userToUpdate.investWalletPremium = `$${(currentBalance + depositAmount).toFixed(2)}`;
+                        newBalance = currentBalance + depositAmount;
                     }
-
-                    allUsers[userIndex] = userToUpdate;
-                    localStorage.setItem('next-trade-users', JSON.stringify(allUsers));
                     
-                    // Also update logged-in user if it's them
-                    const loggedInUserStr = localStorage.getItem('next-trade-logged-in-user');
-                    if (loggedInUserStr) {
-                        const loggedInUser = JSON.parse(loggedInUserStr);
-                        if (loggedInUser.id === userToUpdate.id) {
-                            localStorage.setItem('next-trade-logged-in-user', JSON.stringify(userToUpdate));
-                        }
+                    if (walletKey) {
+                        update(userRef, { [walletKey]: `$${newBalance.toFixed(2)}` }).then(() => {
+                             toast({
+                                title: "Deposit Approved",
+                                description: `User ${userToUpdate.name}'s wallet has been updated.`,
+                            });
+                        });
                     }
-
-                    toast({
-                        title: "Deposit Approved",
-                        description: `User ${userToUpdate.name}'s wallet has been updated.`,
-                    });
                 }
+            } else if (newStatus === 'Rejected') {
+                toast({
+                    variant: 'destructive',
+                    title: "Deposit Rejected",
+                    description: "The deposit request has been marked as rejected.",
+                });
             }
-        } else if (newStatus === 'Rejected') {
-            toast({
-                variant: 'destructive',
-                title: "Deposit Rejected",
-                description: "The deposit request has been marked as rejected.",
-            });
-        }
+        });
     };
 
     const handleDeleteDeposit = (depositId: number) => {
-        const updatedUserDeposits = allUserDeposits.map(ud => ({
-            ...ud,
-            deposits: ud.deposits.filter(d => d.id !== depositId)
-        })).filter(ud => ud.deposits.length > 0);
-
-        setAllUserDeposits(updatedUserDeposits);
-
-        const allDeposits = updatedUserDeposits.flatMap(ud => ud.deposits);
-        localStorage.setItem('next-trade-deposits', JSON.stringify(allDeposits));
-
-        toast({
-            variant: "destructive",
-            title: "Deposit Deleted",
-            description: "The deposit request has been removed.",
+        const depositRef = ref(db, `deposits/${depositId}`);
+        remove(depositRef).then(() => {
+            toast({
+                variant: "destructive",
+                title: "Deposit Deleted",
+                description: "The deposit request has been removed.",
+            });
         });
     };
 
@@ -200,17 +200,17 @@ export default function UserDepositPage() {
             ) : (
                 <div className="space-y-6">
                     {filteredUserDeposits.map(({ user, deposits }) => (
-                        <Card key={user.id} className="shadow-md overflow-hidden">
+                        <Card key={user.uid} className="shadow-md overflow-hidden">
                             <CardHeader className="bg-muted/50 p-6">
                                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-2 text-sm">
                                     <div><span className="font-semibold text-muted-foreground">user : name:</span><br/> {user.name}</div>
                                     <div><span className="font-semibold text-muted-foreground">Email address:</span><br/> {user.email}</div>
-                                    <div><span className="font-semibold text-muted-foreground">User ID:</span><br/> <span className="text-xs break-all">{user.id}</span></div>
+                                    <div><span className="font-semibold text-muted-foreground">User ID:</span><br/> <span className="text-xs break-all">{user.uid}</span></div>
                                     <div className="flex items-center">
                                         <span className="font-semibold text-muted-foreground">password:&nbsp;</span>
-                                        <span>{visiblePasswords[user.id] ? (user.password || 'N/A') : '••••••••'}</span>
-                                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => togglePasswordVisibility(user.id)}>
-                                            {visiblePasswords[user.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                        <span>{visiblePasswords[user.uid] ? (user.password || 'N/A') : '••••••••'}</span>
+                                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => togglePasswordVisibility(user.uid)}>
+                                            {visiblePasswords[user.uid] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                         </Button>
                                     </div>
                                     <div><span className="font-semibold text-muted-foreground">country:</span><br/> {user.country || 'N/A'}</div>
