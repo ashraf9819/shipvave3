@@ -79,12 +79,10 @@ export default function UserDataPage() {
                     ...usersData[key]
                 }));
                 
-                // For simplicity, we are not fetching transfers or referrals in this view for now
-                // as it would require more complex data fetching logic.
                 const usersWithDetails = allUsers.map(user => ({
                     ...user,
-                    transfersMade: [], // Placeholder
-                    referredUsers: allUsers.filter(u => u.referredBy === user.referralId) // Simple referral fetch
+                    transfersMade: [], 
+                    referredUsers: allUsers.filter(u => u.referredBy === user.referralId)
                 }));
                 
                 setAllUserData(usersWithDetails);
@@ -110,7 +108,6 @@ export default function UserDataPage() {
                 title: "User Deleted",
                 description: "The user has been permanently removed.",
             });
-             // The onValue listener will automatically update the state
         }).catch(error => {
             toast({
                 variant: "destructive",
@@ -297,4 +294,3 @@ export default function UserDataPage() {
     );
 }
 
-    
