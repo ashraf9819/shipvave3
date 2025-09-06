@@ -8,21 +8,23 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Users, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { ref, onValue, query, orderByChild, equalTo } from "firebase/database";
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
-    mobile: string;
+    mobile?: string;
     referralId?: string;
     referredBy?: string;
 }
 
 interface ReferredUser {
-    id: string;
+    uid: string;
     name: string;
     email: string;
-    mobile: string;
 }
 
 export default function ReferralsPage() {
@@ -31,17 +33,41 @@ export default function ReferralsPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const loggedInUser: User = JSON.parse(storedUser);
-            setCurrentUser(loggedInUser);
+        const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+            if (firebaseUser) {
+                const userRef = ref(db, `users/${firebaseUser.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        const userData = snapshot.val();
+                        const userWithUid = { uid: firebaseUser.uid, ...userData };
+                        setCurrentUser(userWithUid);
 
-            if (loggedInUser.referralId) {
-                const allUsers: User[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-                const foundReferrals = allUsers.filter(u => u.referredBy === loggedInUser.referralId);
-                setReferredUsers(foundReferrals);
+                        if (userData.referralId) {
+                            const allUsersRef = ref(db, 'users');
+                            const referredUsersQuery = query(allUsersRef, orderByChild('referredBy'), equalTo(userData.referralId));
+                            
+                            onValue(referredUsersQuery, (referredSnapshot) => {
+                                const referredData = referredSnapshot.val();
+                                if (referredData) {
+                                    const foundReferrals: ReferredUser[] = Object.keys(referredData).map(key => ({
+                                        uid: key,
+                                        ...referredData[key]
+                                    }));
+                                    setReferredUsers(foundReferrals);
+                                } else {
+                                    setReferredUsers([]);
+                                }
+                            });
+                        }
+                    }
+                });
+            } else {
+                setCurrentUser(null);
+                setReferredUsers([]);
             }
-        }
+        });
+
+        return () => unsubscribe();
     }, []);
 
     const copyReferralLink = () => {
@@ -72,7 +98,7 @@ export default function ReferralsPage() {
                     </CardHeader>
                     <CardContent className="flex flex-col sm:flex-row items-center gap-4 p-4 bg-muted/50 rounded-lg">
                         <p className="text-sm font-mono bg-background p-3 rounded-md flex-grow break-all">
-                            {currentUser?.referralId ? `${window.location.origin}/signup?ref=${currentUser.referralId}` : "No referral ID found."}
+                            {currentUser?.referralId ? `${window.location.origin}/signup?ref=${currentUser.referralId}` : "Loading your referral ID..."}
                         </p>
                         <Button onClick={copyReferralLink} disabled={!currentUser?.referralId}>
                             <Copy className="mr-2 h-4 w-4" />
@@ -97,7 +123,7 @@ export default function ReferralsPage() {
                             <TableBody>
                                 {referredUsers.length > 0 ? (
                                     referredUsers.map((user, index) => (
-                                        <TableRow key={user.id}>
+                                        <TableRow key={user.uid}>
                                             <TableCell>{index + 1}</TableCell>
                                             <TableCell className="font-medium">{user.name}</TableCell>
                                             <TableCell>{user.email}</TableCell>
@@ -105,7 +131,7 @@ export default function ReferralsPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={3} className="text-center text-muted-foreground">
+                                        <TableCell colSpan={3} className="text-center text-muted-foreground py-6">
                                             You haven't referred any users yet.
                                         </TableCell>
                                     </TableRow>
@@ -118,5 +144,3 @@ export default function ReferralsPage() {
         </UserLayout>
     );
 }
-
-    
