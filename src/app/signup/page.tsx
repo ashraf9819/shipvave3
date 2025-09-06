@@ -59,8 +59,10 @@ function SignupForm() {
     const countryValue = formData.get('country') as string;
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirm-password') as string;
-    const referralIdFromInput = formData.get('referral') as string;
     const captchaInput = formData.get('captcha') as string;
+
+    const finalReferralId = searchParams.get('ref') || (formData.get('referral') as string);
+
 
     if (captchaRef.current && !captchaRef.current.validateCaptcha(captchaInput)) {
         toast({ variant: "destructive", title: "Invalid Captcha", description: "Please try the captcha again." });
@@ -92,8 +94,8 @@ function SignupForm() {
     }
 
     try {
-        if (referralIdFromInput) {
-            const usersRefQuery = query(ref(db, 'users'), orderByChild('referralId'), equalTo(referralIdFromInput));
+        if (finalReferralId) {
+            const usersRefQuery = query(ref(db, 'users'), orderByChild('referralId'), equalTo(finalReferralId));
             const snapshot = await get(usersRefQuery);
             if (!snapshot.exists()) {
                 toast({ variant: "destructive", title: "Invalid Referral ID", description: "The provided referral ID does not exist." });
@@ -127,7 +129,7 @@ function SignupForm() {
             monthlyRent: "$0.00",
             referralId: `REF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`,
             referralEarnings: "$0.00",
-            referredBy: referralIdFromInput || null,
+            referredBy: finalReferralId || null,
             createdAt: new Date().toISOString(),
             subscriptionEndDate: subscriptionEndDate.toISOString(),
             avatarUrl: '',
