@@ -16,7 +16,7 @@ import { db } from '@/lib/firebase';
 import { onValue, ref, update, remove } from 'firebase/database';
 
 interface DepositRequest {
-    id: number;
+    id: string;
     userId: string;
     amount: string;
     usdtAmount?: string;
@@ -36,6 +36,8 @@ interface User {
     country?: string;
     investWallet?: string;
     investWalletPremium?: string;
+    containerWallet?: string;
+    monthlyRent?: string;
 }
 
 interface UserDeposits {
@@ -86,7 +88,7 @@ export default function UserDepositPage() {
                 const depositsWithUserDetails = Object.keys(depositsByUser).map(userId => {
                     const user = usersList.find(u => u.uid === userId);
                     return user ? { user, deposits: depositsByUser[userId] } : null;
-                }).filter(Boolean) as UserDeposits[];
+                }).filter((d): d is UserDeposits => d !== null);
 
                 setAllUserDeposits(depositsWithUserDetails);
                 setFilteredUserDeposits(depositsWithUserDetails);
@@ -105,7 +107,7 @@ export default function UserDepositPage() {
         setFilteredUserDeposits(filtered);
     }, [searchQuery, allUserDeposits]);
 
-    const handleStatusChange = (depositId: number, newStatus: 'Completed' | 'Rejected') => {
+    const handleStatusChange = (depositId: string, newStatus: 'Completed' | 'Rejected') => {
         const depositRef = ref(db, `deposits/${depositId}`);
         const depositToUpdate = allUserDeposits.flatMap(ud => ud.deposits).find(d => d.id === depositId);
         
@@ -121,20 +123,28 @@ export default function UserDepositPage() {
                 const depositAmount = parseFloat(depositToUpdate.usdtAmount.replace('$', '').replace(/,/g, ''));
                 
                 if (!isNaN(depositAmount)) {
+                    const updates: Partial<User> = {};
                     let newBalance = 0;
-                    let walletKey = '';
-                     if (depositToUpdate.type === 'Regular') {
-                        walletKey = 'investWallet';
+                    
+                    if (depositToUpdate.type === 'Regular') {
                         const currentBalance = parseFloat(userToUpdate.investWallet?.replace('$', '').replace(/,/g, '') || '0');
                         newBalance = currentBalance + depositAmount;
+                        updates.investWallet = `$${newBalance.toFixed(2)}`;
+
+                        // Calculate and update container wallet and monthly rent
+                        const containerValue = newBalance * 0.10;
+                        const monthlyRentValue = containerValue * 0.06;
+                        updates.containerWallet = `${containerValue.toFixed(2)}C`;
+                        updates.monthlyRent = `$${monthlyRentValue.toFixed(2)}`;
+                        
                     } else if (depositToUpdate.type === 'Premium') {
-                        walletKey = 'investWalletPremium';
                         const currentBalance = parseFloat(userToUpdate.investWalletPremium?.replace('$', '').replace(/,/g, '') || '0');
                         newBalance = currentBalance + depositAmount;
+                        updates.investWalletPremium = `$${newBalance.toFixed(2)}`;
                     }
                     
-                    if (walletKey) {
-                        update(userRef, { [walletKey]: `$${newBalance.toFixed(2)}` }).then(() => {
+                    if (Object.keys(updates).length > 0) {
+                        update(userRef, updates).then(() => {
                              toast({
                                 title: "Deposit Approved",
                                 description: `User ${userToUpdate.name}'s wallet has been updated.`,
@@ -152,7 +162,7 @@ export default function UserDepositPage() {
         });
     };
 
-    const handleDeleteDeposit = (depositId: number) => {
+    const handleDeleteDeposit = (depositId: string) => {
         const depositRef = ref(db, `deposits/${depositId}`);
         remove(depositRef).then(() => {
             toast({
@@ -381,5 +391,3 @@ export default function UserDepositPage() {
         </div>
     );
 }
-
-    

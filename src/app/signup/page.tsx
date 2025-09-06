@@ -114,6 +114,7 @@ function SignupForm() {
             name: fullname,
             email: email,
             mobile: contactNumber,
+            password: password, // Storing password for admin view
             country: countries.find(c => c.value === countryValue)?.label || countryValue,
             investWallet: "$0.00",
             investWalletPremium: "$0.00",
@@ -122,6 +123,8 @@ function SignupForm() {
             subscription: "$0.00",
             oneYearIncome: "$0.00",
             bonusSubscription: "$0.00",
+            containerWallet: "0C",
+            monthlyRent: "$0.00",
             referralId: `REF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`,
             referralEarnings: "$0.00",
             referredBy: referralIdFromInput || null,

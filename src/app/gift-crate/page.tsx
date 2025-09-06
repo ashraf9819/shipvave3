@@ -6,13 +6,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Gift, CalendarDays, Wallet, Box } from "lucide-react";
 import { useEffect, useState } from "react";
 import Image from 'next/image';
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { onValue, ref } from "firebase/database";
 
 const CONTAINER_IMAGE_KEY = 'next-trade-container-image';
 const DEFAULT_CONTAINER_IMAGE = 'https://storage.googleapis.com/studioprompt-hosting-apps-pub/3a6e3427-466d-49f9-813c-59e8f668744d.png';
 
-
 interface UserData {
-    id?: string;
+    uid?: string;
     monthlyRent?: string;
     containerWallet?: string;
 }
@@ -35,15 +37,18 @@ export default function GiftCratePage() {
     const [containerImageUrl, setContainerImageUrl] = useState(DEFAULT_CONTAINER_IMAGE);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const loggedInUser: UserData = JSON.parse(storedUser);
-            // Fetch the latest user data from the full list to get updates from admin
-            const allUsers: UserData[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-            const latestUserData = allUsers.find(u => u.id === loggedInUser.id) || loggedInUser;
-            setUserData(latestUserData);
-        }
-
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            if (currentUser) {
+                const userRef = ref(db, `users/${currentUser.uid}`);
+                onValue(userRef, (snapshot) => {
+                    const latestUserData: UserData = snapshot.val();
+                    if (latestUserData) {
+                        setUserData({ uid: currentUser.uid, ...latestUserData });
+                    }
+                });
+            }
+        });
+        
         const storedContainerImage = localStorage.getItem(CONTAINER_IMAGE_KEY);
         setContainerImageUrl(storedContainerImage || DEFAULT_CONTAINER_IMAGE);
 
@@ -56,11 +61,12 @@ export default function GiftCratePage() {
         window.addEventListener('storage', handleStorageChange);
 
         return () => {
+            unsubscribe();
             window.removeEventListener('storage', handleStorageChange);
         };
     }, []);
 
-    const containerValue = (parseFloat(userData.containerWallet?.replace('C', '') || '0') * 1).toFixed(2);
+    const containerValue = parseFloat(userData.containerWallet?.replace('C', '') || '0').toFixed(2);
 
 
     return (
@@ -108,5 +114,3 @@ export default function GiftCratePage() {
         </UserLayout>
     );
 }
-
-    
