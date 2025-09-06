@@ -1,4 +1,3 @@
-
 "use client";
 
 import { UserLayout } from "@/components/user-layout";
@@ -263,4 +262,3 @@ export default function ProfilePage() {
         </UserLayout>
     );
 }
-
