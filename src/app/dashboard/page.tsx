@@ -13,9 +13,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { auth, db } from "@/lib/firebase";
 import { onValue, ref, update } from "firebase/database";
+import { onAuthStateChanged } from "firebase/auth";
 
 interface UserData {
-    id?: string;
+    uid?: string;
     investWallet?: string;
     monthlyIncome?: string;
     totalIncome?: string;
@@ -160,36 +161,40 @@ export default function DashboardPage() {
     };
 
     useEffect(() => {
-        const currentUser = auth.currentUser;
-        if (currentUser) {
-            const userRef = ref(db, `users/${currentUser.uid}`);
-            const unsubscribe = onValue(userRef, (snapshot) => {
-                const latestUserData: UserData = snapshot.val();
-                if (latestUserData) {
-                    const { isActive } = getSubscriptionStatus(latestUserData);
-                    if (!isActive && !latestUserData.subscriptionFeeDeducted) {
-                        const investWalletStr = latestUserData.investWallet?.replace('$', '') || '0';
-                        let investWalletBalance = parseFloat(investWalletStr);
+        const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+            if (currentUser) {
+                const userRef = ref(db, `users/${currentUser.uid}`);
+                const unsubscribeDB = onValue(userRef, (snapshot) => {
+                    const latestUserData: UserData = snapshot.val();
+                    if (latestUserData) {
+                        const { isActive } = getSubscriptionStatus(latestUserData);
+                        if (!isActive && !latestUserData.subscriptionFeeDeducted) {
+                            const investWalletStr = latestUserData.investWallet?.replace('$', '') || '0';
+                            let investWalletBalance = parseFloat(investWalletStr);
 
-                        if (investWalletBalance >= 99) {
-                            investWalletBalance -= 99;
-                            const updates: Partial<UserData> = {
-                                investWallet: `$${investWalletBalance.toFixed(2)}`,
-                                subscriptionFeeDeducted: true,
-                            };
-                            update(userRef, updates).then(() => {
-                                toast({ title: "Subscription Fee Deducted", description: "$99 has been deducted from your Invest Wallet for renewal." });
-                            });
-                        } else {
-                            toast({ variant: "destructive", title: "Subscription Fee Due", description: "Your subscription has expired. Please add funds to renew." });
+                            if (investWalletBalance >= 99) {
+                                investWalletBalance -= 99;
+                                const updates: Partial<UserData> = {
+                                    investWallet: `$${investWalletBalance.toFixed(2)}`,
+                                    subscriptionFeeDeducted: true,
+                                };
+                                update(userRef, updates).then(() => {
+                                    toast({ title: "Subscription Fee Deducted", description: "$99 has been deducted from your Invest Wallet for renewal." });
+                                });
+                            } else {
+                                toast({ variant: "destructive", title: "Subscription Fee Due", description: "Your subscription has expired. Please add funds to renew." });
+                            }
                         }
+                        setUserData({ uid: currentUser.uid, ...latestUserData });
                     }
-                    setUserData({ id: currentUser.uid, ...latestUserData });
-                }
-                setIsLoading(false);
-            });
-            return () => unsubscribe();
-        }
+                    setIsLoading(false);
+                });
+                return () => unsubscribeDB();
+            } else {
+                 setIsLoading(false);
+            }
+        });
+        return () => unsubscribeAuth();
     }, [toast]);
     
     const { isActive: isSubscriptionActive, expiryDate, isLegacy, isCustom } = getSubscriptionStatus(userData);
