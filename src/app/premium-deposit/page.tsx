@@ -13,11 +13,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { auth, db } from '@/lib/firebase';
-import { onValue, ref, push } from 'firebase/database';
+import { onValue, ref, push, query, orderByChild, equalTo } from 'firebase/database';
 
 const DEPOSIT_SETTINGS_KEY = 'next-trade-deposit-settings';
-const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
-
 
 interface DepositSettings {
     qrCodeUrl: string;
@@ -103,14 +101,16 @@ export default function PremiumDepositPage() {
                 });
 
                 const depositsRef = ref(db, 'deposits');
-                onValue(depositsRef, (snapshot) => {
+                const userDepositsQuery = query(depositsRef, orderByChild('userId'), equalTo(user.uid));
+                
+                onValue(userDepositsQuery, (snapshot) => {
                     const allDepositsData = snapshot.val();
                     if (allDepositsData) {
                         const allDeposits: DepositRequest[] = Object.keys(allDepositsData).map(key => ({
                             id: key,
                             ...allDepositsData[key]
                         }));
-                        const userDeposits = allDeposits.filter(d => d.userId === user.uid && d.type === 'Premium');
+                        const userDeposits = allDeposits.filter(d => d.type === 'Premium');
                         setHistory(userDeposits);
                     }
                 });
