@@ -12,8 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Trash2, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { auth, db } from '@/lib/firebase';
-import { onValue, ref, push, remove, query, orderByChild, equalTo } from 'firebase/database';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onValue, ref, push, remove, query, orderByChild, equalTo, Unsubscribe } from 'firebase/database';
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 
 
 interface User {
@@ -36,31 +36,43 @@ export default function WalletPage() {
   const [newWalletType, setNewWalletType] = useState('');
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (user) {
-            setCurrentUser({ uid: user.uid });
-            const addressesRef = ref(db, 'walletAddresses');
-            const userAddressesQuery = query(addressesRef, orderByChild('userId'), equalTo(user.uid));
-            
-            onValue(userAddressesQuery, (snapshot) => {
-                const addressesData = snapshot.val();
-                if (addressesData) {
-                    const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
-                        id: key,
-                        ...addressesData[key]
-                    }));
-                    setAddresses(addressesList);
-                } else {
-                    setAddresses([]);
-                }
-            });
-        } else {
-            setCurrentUser(null);
-            setAddresses([]);
-        }
+    let unsubscribeDB: Unsubscribe | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (user: FirebaseUser | null) => {
+      // Clean up previous DB listener if user changes
+      if (unsubscribeDB) {
+        unsubscribeDB();
+      }
+
+      if (user) {
+        setCurrentUser({ uid: user.uid });
+        const addressesRef = ref(db, 'walletAddresses');
+        const userAddressesQuery = query(addressesRef, orderByChild('userId'), equalTo(user.uid));
+        
+        unsubscribeDB = onValue(userAddressesQuery, (snapshot) => {
+            const addressesData = snapshot.val();
+            if (addressesData) {
+                const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
+                    id: key,
+                    ...addressesData[key]
+                }));
+                setAddresses(addressesList);
+            } else {
+                setAddresses([]);
+            }
+        });
+      } else {
+        setCurrentUser(null);
+        setAddresses([]);
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeDB) {
+        unsubscribeDB();
+      }
+    };
   }, []);
   
   const handleAddAddress = (e: React.FormEvent<HTMLFormElement>) => {
@@ -89,7 +101,7 @@ export default function WalletPage() {
         toast({ title: "Success", description: "New wallet address added." });
         setNewAddress('');
         setNewWalletType('');
-    }).catch((error) => {
+    }).catch(() => {
          toast({ title: "Error", description: "Failed to add address.", variant: "destructive" });
     });
   };
@@ -98,10 +110,15 @@ export default function WalletPage() {
     const addressRef = ref(db, `walletAddresses/${id}`);
     remove(addressRef).then(() => {
         toast({ title: "Success", description: "Wallet address removed.", variant: "destructive" });
-    }).catch((error) => {
+    }).catch(() => {
         toast({ title: "Error", description: "Failed to remove address.", variant: "destructive" });
     })
   }
+
+  const handleCopyAddress = (address: string) => {
+    navigator.clipboard.writeText(address);
+    toast({title: "Copied!", description: "Address copied to clipboard."});
+  };
 
   return (
     <UserLayout>
@@ -139,7 +156,7 @@ export default function WalletPage() {
                                 onChange={(e) => setNewAddress(e.target.value)}
                             />
                         </div>
-                        <Button type="submit" className="bg-accent hover:bg-accent/90 text-white font-bold w-full md:w-auto">Add</Button>
+                        <Button type="submit" className="w-full md:w-auto">Add</Button>
                     </form>
                 </CardContent>
             </Card>
@@ -147,6 +164,9 @@ export default function WalletPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Saved Addresses</CardTitle>
+                    <CardDescription>
+                        These are the addresses you have saved for withdrawals.
+                    </CardDescription>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
                     <Table>
@@ -163,13 +183,10 @@ export default function WalletPage() {
                                 addresses.map((addr) => (
                                     <TableRow key={addr.id}>
                                         <TableCell>{addr.walletType}</TableCell>
-                                        <TableCell className="font-code text-xs break-all">{addr.address}</TableCell>
+                                        <TableCell className="font-mono text-xs break-all">{addr.address}</TableCell>
                                         <TableCell>{addr.createdAt}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" onClick={() => {
-                                                navigator.clipboard.writeText(addr.address);
-                                                toast({title: "Copied!", description: "Address copied to clipboard."});
-                                            }}>
+                                            <Button variant="ghost" size="icon" onClick={() => handleCopyAddress(addr.address)}>
                                                 <Copy className="h-4 w-4" />
                                             </Button>
                                             <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(addr.id)} className="text-destructive hover:text-destructive">
