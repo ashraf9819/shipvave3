@@ -100,6 +100,10 @@ export default function WalletPage() {
   };
 
   const handleDeleteAddress = (id: string) => {
+    if (!currentUser) {
+      toast({ title: "Error", description: "You must be logged in to delete an address.", variant: "destructive" });
+      return;
+    }
     const addressRef = ref(db, `walletAddresses/${id}`);
     remove(addressRef).then(() => {
         toast({ title: "Success", description: "Wallet address removed.", variant: "destructive" });
