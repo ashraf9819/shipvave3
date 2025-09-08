@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,11 +9,11 @@ import {
     LogOut, ChevronsLeft, X 
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
-import { SheetClose } from "./ui/sheet";
-import { Logo } from "./logo";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SheetClose } from "@/components/ui/sheet";
+import { Logo } from "@/components/logo";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
