@@ -24,7 +24,6 @@ const navItems = [
   { href: "/transfer", icon: ArrowRightLeft, label: "Transfer" },
   { href: "/premium-deposit", icon: Lock, label: "Premium Deposit" },
   { href: "/gift-crate", icon: Gift, label: "Gift Crate" },
-  { href: "/wallet", icon: Wallet, label: "Wallet Address" },
   { href: "/referrals", icon: Users, label: "My Referrals" },
   { href: "/support", icon: LifeBuoy, label: "Support" },
   { href: "/profile", icon: Settings, label: "Settings" },

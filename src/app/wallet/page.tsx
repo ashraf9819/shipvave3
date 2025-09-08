@@ -1,209 +1,119 @@
-
 "use client";
 
-import { useState, useEffect } from 'react';
-import { UserLayout } from "@/components/user-layout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Trash2, Copy } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { auth, db } from '@/lib/firebase';
-import { onValue, ref, push, remove, query, orderByChild, equalTo } from 'firebase/database';
-import type { Unsubscribe, User as FirebaseUser } from 'firebase/auth';
-import { onAuthStateChanged } from 'firebase/auth';
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { 
+    LayoutDashboard, Landmark, CircleDollarSign, ArrowRightLeft, 
+    Lock, Wallet, Users, Trophy, Gift, LifeBuoy, Settings, 
+    LogOut, ChevronsLeft, X 
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "./ui/button";
+import { useState, useEffect } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { SheetClose } from "./ui/sheet";
+import { Logo } from "./logo";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
+const navItems = [
+  { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/deposit", icon: Landmark, label: "Deposit" },
+  { href: "/withdrawal", icon: CircleDollarSign, label: "Withdrawal" },
+  { href: "/transfer", icon: ArrowRightLeft, label: "Transfer" },
+  { href: "/premium-deposit", icon: Lock, label: "Premium Deposit" },
+  { href: "/gift-crate", icon: Gift, label: "Gift Crate" },
+  { href: "/referrals", icon: Users, label: "My Referrals" },
+  { href: "/support", icon: LifeBuoy, label: "Support" },
+  { href: "/profile", icon: Settings, label: "Settings" },
+];
 
-interface User {
-    uid: string;
+interface UserProfile {
+    uid?: string;
+    name?: string;
+    email?: string;
+    avatarUrl?: string;
 }
 
-interface WalletAddress {
-    id: string;
-    userId: string;
-    walletType: string;
-    address: string;
-    createdAt: string;
-}
+const NavLink = ({ item, isMobile, onLinkClick }: { item: typeof navItems[0], isMobile: boolean, onLinkClick: (href: string) => void }) => {
+  const pathname = usePathname();
+  const isActive = pathname === item.href;
 
-export default function WalletPage() {
-  const { toast } = useToast();
-  const [addresses, setAddresses] = useState<WalletAddress[]>([]);
-  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
-  const [newAddress, setNewAddress] = useState('');
-  const [newWalletType, setNewWalletType] = useState('');
+  const link = (
+    <Link
+      href={item.href}
+      onClick={() => onLinkClick(item.href)}
+      className={cn(
+        "flex items-center gap-4 rounded-lg p-3 transition-colors duration-200",
+        isActive
+          ? "bg-primary/90 text-primary-foreground font-semibold shadow-lg dark:bg-primary"
+          : "text-primary-foreground/80 hover:bg-primary/80 hover:text-primary-foreground dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+      )}
+    >
+      <item.icon className="h-5 w-5" />
+      <span className="text-sm font-medium">{item.label}</span>
+    </Link>
+  );
 
-  useEffect(() => {
-    const unsubscribeAuth: Unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-    });
-    return () => unsubscribeAuth();
-  }, []);
+  return isMobile ? <SheetClose asChild>{link}</SheetClose> : link;
+};
 
-  useEffect(() => {
-    if (!currentUser) {
-      setAddresses([]);
-      return;
-    }
+const UserProfileCard = ({ user }: { user: UserProfile }) => (
+    <div className="flex items-center gap-4 p-4 border-b border-primary-foreground/20 dark:border-gray-800">
+        <Avatar className="h-12 w-12 border-2 border-primary-foreground/50">
+            <AvatarImage src={user.avatarUrl} alt={user.name} />
+            <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
+        </Avatar>
+        <div>
+            <p className="font-bold text-primary-foreground dark:text-white">{user.name || "User"}</p>
+            <p className="text-xs text-primary-foreground/80 dark:text-gray-400">{user.email || "user@example.com"}</p>
+        </div>
+    </div>
+);
 
-    const addressesRef = ref(db, 'walletAddresses');
-    const userAddressesQuery = query(addressesRef, orderByChild('userId'), equalTo(currentUser.uid));
-
-    const unsubscribeDB = onValue(userAddressesQuery, (snapshot) => {
-        const addressesData = snapshot.val();
-        if (addressesData) {
-            const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
-                id: key,
-                ...addressesData[key]
-            }));
-            setAddresses(addressesList);
-        } else {
-            setAddresses([]);
-        }
-    });
-
-    return () => unsubscribeDB();
-  }, [currentUser]);
+export const NavContent = ({ user, isMobile = false, onLinkClick }: { user: UserProfile | null, isMobile?: boolean, onLinkClick: (href: string) => void }) => {
+  const router = useRouter();
   
-  const handleAddAddress = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!currentUser) {
-        toast({ title: "Error", description: "You must be logged in to add an address.", variant: "destructive" });
-        return;
-    }
-    
-    if (!newWalletType || !newAddress) {
-        toast({ title: "Error", description: "Please fill all fields.", variant: "destructive" });
-        return;
-    }
-
-    const addressesRef = ref(db, 'walletAddresses');
-
-    const newAddressData = {
-      userId: currentUser.uid,
-      walletType: newWalletType,
-      address: newAddress,
-      createdAt: new Date().toLocaleString(),
-    };
-    
-    push(addressesRef, newAddressData).then(() => {
-        toast({ title: "Success", description: "New wallet address added." });
-        setNewAddress('');
-        setNewWalletType('');
-    }).catch(() => {
-         toast({ title: "Error", description: "Failed to add address.", variant: "destructive" });
-    });
-  };
-
-  const handleDeleteAddress = (id: string) => {
-    if (!currentUser) {
-      toast({ title: "Error", description: "You must be logged in to delete an address.", variant: "destructive" });
-      return;
-    }
-    const addressRef = ref(db, `walletAddresses/${id}`);
-    remove(addressRef).then(() => {
-        toast({ title: "Success", description: "Wallet address removed.", variant: "destructive" });
-    }).catch(() => {
-        toast({ title: "Error", description: "Failed to remove address.", variant: "destructive" });
-    })
+  const handleLogout = () => {
+      signOut(auth).then(() => {
+        onLinkClick('/landing');
+        router.push('/landing');
+      });
   }
 
-  const handleCopyAddress = (address: string) => {
-    navigator.clipboard.writeText(address);
-    toast({title: "Copied!", description: "Address copied to clipboard."});
-  };
+  const logoutButton = (
+    <button
+        onClick={handleLogout}
+        className="flex w-full items-center justify-center gap-4 rounded-lg px-4 py-3 text-base text-primary-foreground/80 bg-primary/80 hover:bg-primary hover:text-primary-foreground dark:text-gray-300 dark:bg-gray-800/50 dark:hover:bg-gray-800 dark:hover:text-white"
+    >
+        <LogOut className="h-5 w-5" />
+        <span>Log Out</span>
+    </button>
+  );
 
   return (
-    <UserLayout>
-        <div className="max-w-4xl mx-auto space-y-8">
-            <h1 className="text-3xl font-bold font-headline">Wallet Address</h1>
+    <div className="flex h-full flex-col bg-primary text-primary-foreground dark:bg-gray-900 dark:text-white">
+        <header className="flex items-center justify-between p-4 border-b border-primary-foreground/20 dark:border-gray-800">
+            <Logo className="text-primary-foreground dark:text-white" />
+        </header>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Add New USDT.BEP20 Address to Receive Profits</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form onSubmit={handleAddAddress} className="flex flex-col md:flex-row items-end gap-4">
-                        <div className="space-y-2 w-full md:w-auto md:flex-1">
-                            <Label htmlFor="walletType">Select Wallet</Label>
-                            <Select name="walletType" required value={newWalletType} onValueChange={setNewWalletType}>
-                                <SelectTrigger id="walletType">
-                                    <SelectValue placeholder="Select a wallet" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="USDT-BEP20">USDT-BEP20</SelectItem>
-                                    <SelectItem value="USDT-TRC20">USDT-TRC20</SelectItem>
-                                    <SelectItem value="USDT-ERC20">USDT-ERC20</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2 flex-1 w-full">
-                            <Label htmlFor="address">Address</Label>
-                            <Input 
-                                id="address" 
-                                name="address" 
-                                placeholder="Enter Wallet Address" 
-                                required 
-                                className="font-code" 
-                                value={newAddress}
-                                onChange={(e) => setNewAddress(e.target.value)}
-                            />
-                        </div>
-                        <Button type="submit" className="w-full md:w-auto">Add</Button>
-                    </form>
-                </CardContent>
-            </Card>
+        {user && <UserProfileCard user={user} />}
+      
+        <nav className="flex-grow space-y-2 p-4 overflow-y-auto">
+          {navItems.map((item) => <NavLink key={item.href} item={item} isMobile={isMobile} onLinkClick={onLinkClick} />)}
+        </nav>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Saved Addresses</CardTitle>
-                    <CardDescription>
-                        These are the addresses you have saved for withdrawals.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Wallet</TableHead>
-                                <TableHead>Address</TableHead>
-                                <TableHead>Created At</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {addresses.length > 0 ? (
-                                addresses.map((addr) => (
-                                    <TableRow key={addr.id}>
-                                        <TableCell>{addr.walletType}</TableCell>
-                                        <TableCell className="font-mono text-xs break-all">{addr.address}</TableCell>
-                                        <TableCell>{addr.createdAt}</TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" onClick={() => handleCopyAddress(addr.address)}>
-                                                <Copy className="h-4 w-4" />
-                                            </Button>
-                                            <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(addr.id)} className="text-destructive hover:text-destructive">
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                                        No addresses saved yet.
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+        <div className="mt-auto p-4 border-t border-primary-foreground/20 dark:border-gray-800">
+            {isMobile ? <SheetClose asChild>{logoutButton}</SheetClose> : logoutButton}
         </div>
-    </UserLayout>
+    </div>
+  )
+};
+
+export function Sidebar({ user, onLinkClick }: { user: UserProfile | null, onLinkClick: (href: string) => void }) {
+  return (
+    <div className="hidden md:block w-72 border-r bg-primary dark:bg-gray-900">
+        <NavContent user={user} onLinkClick={onLinkClick} />
+    </div>
   );
 }

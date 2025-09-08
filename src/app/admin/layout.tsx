@@ -18,7 +18,6 @@ const navItems = [
   { href: "/admin/deposit", icon: Landmark, label: "User Deposit" },
   { href: "/admin/premium-deposit", icon: Gem, label: "Premium Deposit" },
   { href: "/admin/withdrawal", icon: User, label: "User Withdrawal" },
-  { href: "/admin/wallet-address", icon: WalletIcon, label: "User Wallet Address" },
   { href: "/admin/customer-report", icon: Headset, label: "Customer Report" },
   { href: "/admin/deposit-qr-code", icon: QrCode, label: "Deposit QR Code" },
   { href: "/admin/subscription-timer", icon: Timer, label: "Subscription Timer" },

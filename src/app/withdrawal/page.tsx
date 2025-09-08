@@ -69,7 +69,6 @@ export default function WithdrawalPage() {
     const [amount, setAmount] = useState("");
     const [wallet, setWallet] = useState("");
     const [walletAddress, setWalletAddress] = useState("");
-    const [savedAddresses, setSavedAddresses] = useState<WalletAddress[]>([]);
     const [userData, setUserData] = useState<UserData | null>(null);
     const [withdrawalHistory, setWithdrawalHistory] = useState<WithdrawalRequest[]>([]);
     const [otp, setOtp] = useState("");
@@ -86,21 +85,6 @@ export default function WithdrawalPage() {
                 onValue(userRef, (snapshot) => {
                     if (snapshot.exists()) {
                         setUserData({ uid: user.uid, ...snapshot.val() });
-                    }
-                });
-
-                // Fetch user's saved wallet addresses
-                const addressesQuery = query(ref(db, 'walletAddresses'), orderByChild('userId'), equalTo(user.uid));
-                onValue(addressesQuery, (snapshot) => {
-                    const addressesData = snapshot.val();
-                    if (addressesData) {
-                        const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
-                            id: key,
-                            ...addressesData[key]
-                        }));
-                        setSavedAddresses(addressesList);
-                    } else {
-                        setSavedAddresses([]);
                     }
                 });
 
@@ -121,7 +105,6 @@ export default function WithdrawalPage() {
 
             } else {
                 setUserData(null);
-                setSavedAddresses([]);
                 setWithdrawalHistory([]);
             }
         });
@@ -326,20 +309,14 @@ export default function WithdrawalPage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="wallet-address">Select Wallet Address</Label>
-                                        <Select onValueChange={setWalletAddress} value={walletAddress} required>
-                                            <SelectTrigger id="wallet-address" className="h-12 rounded-full">
-                                                <SelectValue placeholder="Select Address" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {savedAddresses.length > 0 ? (
-                                                    savedAddresses.map(addr => (
-                                                        <SelectItem key={addr.id} value={addr.address}>{addr.walletType}: {addr.address}</SelectItem>
-                                                    ))
-                                                ) : (
-                                                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No addresses saved. Please add one in the Wallet page.</div>
-                                                )}
-                                            </SelectContent>
-                                        </Select>
+                                        <Input
+                                            id="wallet-address"
+                                            placeholder="Enter your wallet address"
+                                            className="h-12 rounded-full"
+                                            value={walletAddress}
+                                            onChange={(e) => setWalletAddress(e.target.value)}
+                                            required
+                                        />
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="amount">Amount to be Withdraw</Label>
