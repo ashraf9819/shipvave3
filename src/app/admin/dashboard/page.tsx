@@ -8,9 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Search, Mic, Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { db } from "@/lib/firebase";
+import { onValue, ref, set } from "firebase/database";
 
 interface User {
-  id: string;
+  uid: string;
   name: string;
   email: string;
   country?: string;
@@ -29,14 +31,6 @@ interface User {
   monthlyRent?: string;
   avatarUrl?: string;
 }
-
-const initialUsers: User[] = [
-  { id: "SIP47483847", name: "John Doe", email: "john.doe@example.com", country: "USA", mobile: "+1234567890", password: "Password123!", referralId: "REF-ABC1" },
-  { id: "SIP83746592", name: "Jane Smith", email: "jane.smith@example.com", country: "Canada", mobile: "+1987654321", password: "Password456!", referralId: "REF-ABC2" },
-  { id: "SIP92837465", name: "Sam Wilson", email: "sam.wilson@example.com", country: "UK", mobile: "+44123456789", password: "Password789!", referralId: "REF-ABC3" },
-];
-
-const getAvatarStorageKey = (userId: string) => `avatar-for-user-${userId}`;
 
 function UserCard({ user, onUpdateUser }: { user: User; onUpdateUser: (updatedUser: User) => void; }) {
   const [localUser, setLocalUser] = useState(user);
@@ -69,7 +63,7 @@ function UserCard({ user, onUpdateUser }: { user: User; onUpdateUser: (updatedUs
             </Avatar>
             <span className="font-semibold text-foreground">user: {user.name}</span>
           </div>
-          <span>User ID: {user.id}</span>
+          <span>User UID: {user.uid}</span>
           <span className="break-all">Email address: {user.email}</span>
           <span>mobile number: {user.mobile}</span>
           <div className="flex items-center gap-2">
@@ -179,33 +173,26 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    const storedUsers = localStorage.getItem('next-trade-users');
-    let usersData: User[] = [];
-    if (storedUsers) {
-      usersData = JSON.parse(storedUsers);
-    } else {
-      usersData = initialUsers;
-    }
-    
-    const usersWithAvatars = usersData.map(user => {
-        const avatarUrl = localStorage.getItem(getAvatarStorageKey(user.id));
-        return { ...user, avatarUrl: avatarUrl || undefined };
+    const usersRef = ref(db, 'users');
+    onValue(usersRef, (snapshot) => {
+        const usersData = snapshot.val();
+        if(usersData) {
+            const usersList: User[] = Object.keys(usersData).map(key => ({
+                uid: key,
+                ...usersData[key]
+            }));
+            const usersWithContainerWallet = usersList.map(calculateContainerWallet);
+            setUsers(usersWithContainerWallet);
+            setFilteredUsers(usersWithContainerWallet);
+        }
     });
-
-    const usersWithContainerWallet = usersWithAvatars.map(calculateContainerWallet);
-    
-    setUsers(usersWithContainerWallet);
-    setFilteredUsers(usersWithContainerWallet);
-    if (!storedUsers) {
-        localStorage.setItem('next-trade-users', JSON.stringify(usersWithContainerWallet.map(({avatarUrl, ...user}) => user)));
-    }
   }, []);
 
   useEffect(() => {
     const lowercasedQuery = searchQuery.toLowerCase();
     const filtered = users.filter(user =>
         user.name.toLowerCase().includes(lowercasedQuery) ||
-        user.id.toLowerCase().includes(lowercasedQuery)
+        user.uid.toLowerCase().includes(lowercasedQuery)
     );
     setFilteredUsers(filtered);
   }, [searchQuery, users]);
@@ -239,20 +226,9 @@ export default function AdminDashboardPage() {
 
     const userWithCalculatedWallet = calculateContainerWallet(userWithUpdates);
     
-    setUsers(currentUsers => {
-        const updatedUsers = currentUsers.map(u => u.id === userWithCalculatedWallet.id ? userWithCalculatedWallet : u);
-        localStorage.setItem('next-trade-users', JSON.stringify(updatedUsers.map(({avatarUrl, ...user}) => user)));
-        
-        const loggedInUserStr = localStorage.getItem('next-trade-logged-in-user');
-        if (loggedInUserStr) {
-            const loggedInUser = JSON.parse(loggedInUserStr);
-            if (loggedInUser.id === userWithCalculatedWallet.id) {
-                localStorage.setItem('next-trade-logged-in-user', JSON.stringify(userWithCalculatedWallet));
-            }
-        }
-        
-        return updatedUsers;
-    });
+    const userRef = ref(db, `users/${userWithCalculatedWallet.uid}`);
+    const { uid, ...userDataToSave } = userWithCalculatedWallet;
+    set(userRef, userDataToSave);
   };
 
   return (
@@ -262,7 +238,7 @@ export default function AdminDashboardPage() {
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input 
-            placeholder="Search by name or user ID..." 
+            placeholder="Search by name or user UID..." 
             className="h-12 rounded-full bg-muted pl-10 pr-10" 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -273,7 +249,7 @@ export default function AdminDashboardPage() {
       <div className="space-y-6">
         {filteredUsers.length > 0 ? (
           filteredUsers.map((user) => (
-            <UserCard key={user.id} user={user} onUpdateUser={handleUpdateUser} />
+            <UserCard key={user.uid} user={user} onUpdateUser={handleUpdateUser} />
           ))
         ) : (
           <Card>
@@ -286,5 +262,3 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
-
-    

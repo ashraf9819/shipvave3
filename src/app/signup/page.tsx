@@ -112,7 +112,6 @@ function SignupForm() {
         subscriptionEndDate.setDate(subscriptionEndDate.getDate() + 25);
 
         const newUserProfile = {
-            id: `SIP${Math.floor(10000000 + Math.random() * 90000000)}`,
             name: fullname,
             email: email,
             mobile: contactNumber,

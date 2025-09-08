@@ -24,7 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
     password?: string;
@@ -56,7 +56,7 @@ export default function CustomerReportPage() {
         // Enrich ticket user data with password from the main user list
         const ticketsWithFullUserData = storedTickets.map(ticket => {
             if (ticket.user) {
-                const fullUser = allUsers.find(u => u.id === ticket.user?.id);
+                const fullUser = allUsers.find(u => u.uid === ticket.user?.uid);
                 return { ...ticket, user: fullUser || ticket.user };
             }
             return ticket;
@@ -73,7 +73,7 @@ export default function CustomerReportPage() {
             ticket.message.toLowerCase().includes(lowercasedQuery) ||
             ticket.user?.name.toLowerCase().includes(lowercasedQuery) ||
             ticket.user?.email.toLowerCase().includes(lowercasedQuery) ||
-            ticket.user?.id.toLowerCase().includes(lowercasedQuery)
+            ticket.user?.uid.toLowerCase().includes(lowercasedQuery)
         );
         setFilteredTickets(filtered);
     }, [searchQuery, allTickets]);
@@ -148,14 +148,14 @@ export default function CustomerReportPage() {
                                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-xs">
                                                 <p><span className="font-medium text-muted-foreground">Name:</span> {ticket.user.name}</p>
                                                 <p><span className="font-medium text-muted-foreground">Email:</span> {ticket.user.email}</p>
-                                                <p><span className="font-medium text-muted-foreground">User ID:</span> {ticket.user.id}</p>
+                                                <p><span className="font-medium text-muted-foreground">User UID:</span> {ticket.user.uid}</p>
                                                 <div className="flex items-center gap-1">
                                                     <span className="font-medium text-muted-foreground">Password:</span>
                                                     <span className="min-w-[70px]">
-                                                        {visiblePasswords[ticket.user.id] ? (ticket.user.password || 'N/A') : '••••••••'}
+                                                        {visiblePasswords[ticket.user.uid] ? (ticket.user.password || 'N/A') : '••••••••'}
                                                     </span>
-                                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(ticket.user.id!)}>
-                                                        {visiblePasswords[ticket.user.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePasswordVisibility(ticket.user.uid!)}>
+                                                        {visiblePasswords[ticket.user.uid] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                                                     </Button>
                                                 </div>
                                             </div>
@@ -213,5 +213,3 @@ export default function CustomerReportPage() {
         </div>
     );
 }
-
-    

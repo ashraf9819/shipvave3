@@ -12,11 +12,14 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import Image from "next/image";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth, db } from "@/lib/firebase";
+import { ref, onValue } from "firebase/database";
 
 const SUPPORT_TICKETS_KEY = 'next-trade-support-tickets';
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
 }
@@ -37,10 +40,17 @@ export default function SupportPage() {
     const [fileDataUrl, setFileDataUrl] = useState<string | null>(null);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
-        }
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                const userRef = ref(db, `users/${user.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        setCurrentUser({ uid: user.uid, ...snapshot.val() });
+                    }
+                });
+            }
+        });
+        return () => unsubscribe();
     }, []);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,5 +199,3 @@ export default function SupportPage() {
         </UserLayout>
     );
 }
-
-    

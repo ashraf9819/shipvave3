@@ -12,16 +12,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { db } from '@/lib/firebase';
+import { ref, onValue, update } from 'firebase/database';
 
 interface User {
-    id: string;
+    uid: string;
     name: string;
     email: string;
     createdAt?: string; 
     subscriptionEndDate?: string;
 }
-
-const USERS_KEY = 'next-trade-users';
 
 export default function SubscriptionTimerPage() {
     const [allUsers, setAllUsers] = useState<User[]>([]);
@@ -32,17 +32,24 @@ export default function SubscriptionTimerPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const storedUsers = localStorage.getItem(USERS_KEY);
-        if (storedUsers) {
-            setAllUsers(JSON.parse(storedUsers));
-        }
+        const usersRef = ref(db, 'users');
+        onValue(usersRef, (snapshot) => {
+            const usersData = snapshot.val();
+            if (usersData) {
+                const usersList = Object.keys(usersData).map(key => ({
+                    uid: key,
+                    ...usersData[key]
+                }));
+                setAllUsers(usersList);
+            }
+        });
     }, []);
 
     useEffect(() => {
         const lowercasedQuery = searchQuery.toLowerCase();
         const filtered = allUsers.filter(user =>
             user.name.toLowerCase().includes(lowercasedQuery) ||
-            user.id.toLowerCase().includes(lowercasedQuery)
+            user.uid.toLowerCase().includes(lowercasedQuery)
         );
         setFilteredUsers(filtered);
     }, [searchQuery, allUsers]);
@@ -62,27 +69,25 @@ export default function SubscriptionTimerPage() {
             return;
         }
 
-        const updatedUsers = allUsers.map(u => {
-            if (u.id === selectedUser.id) {
-                return { ...u, subscriptionEndDate: newEndDate.toISOString() };
-            }
-            return u;
-        });
-        
-        setAllUsers(updatedUsers);
-        localStorage.setItem(USERS_KEY, JSON.stringify(updatedUsers));
+        const userRef = ref(db, `users/${selectedUser.uid}`);
+        update(userRef, { subscriptionEndDate: newEndDate.toISOString() })
+            .then(() => {
+                toast({
+                    title: 'Subscription Updated',
+                    description: `Subscription for ${selectedUser.name} has been updated to ${format(newEndDate, 'PPP')}.`,
+                });
 
-        // Update selected user's data in the view
-        const updatedSelectedUser = { ...selectedUser, subscriptionEndDate: newEndDate.toISOString() };
-        setSelectedUser(updatedSelectedUser);
-
-        // Also update the filtered list to reflect the change immediately
-        setFilteredUsers(prevFiltered => prevFiltered.map(u => u.id === selectedUser.id ? updatedSelectedUser : u));
-
-        toast({
-            title: 'Subscription Updated',
-            description: `Subscription for ${selectedUser.name} has been updated to ${format(newEndDate, 'PPP')}.`,
-        });
+                // Update selected user's data in the view
+                const updatedSelectedUser = { ...selectedUser, subscriptionEndDate: newEndDate.toISOString() };
+                setSelectedUser(updatedSelectedUser);
+            })
+            .catch(() => {
+                toast({
+                    variant: 'destructive',
+                    title: 'Error',
+                    description: 'Failed to update subscription.',
+                });
+            });
     };
 
     return (
@@ -101,7 +106,7 @@ export default function SubscriptionTimerPage() {
                         <div className="relative mb-4">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                             <Input
-                                placeholder="Search by name or user ID..."
+                                placeholder="Search by name or user UID..."
                                 className="h-12 pl-10"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -109,9 +114,9 @@ export default function SubscriptionTimerPage() {
                         </div>
                         <div className="space-y-2 max-h-96 overflow-y-auto">
                            {filteredUsers.length > 0 ? filteredUsers.map(user => (
-                               <div key={user.id} onClick={() => handleUserSelect(user)} className={cn("p-3 rounded-lg cursor-pointer transition-colors", selectedUser?.id === user.id ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                               <div key={user.uid} onClick={() => handleUserSelect(user)} className={cn("p-3 rounded-lg cursor-pointer transition-colors", selectedUser?.uid === user.uid ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
                                    <p className="font-semibold">{user.name}</p>
-                                   <p className="text-xs">{user.email} ({user.id})</p>
+                                   <p className="text-xs">{user.email} ({user.uid})</p>
                                     <p className="text-xs text-muted-foreground">{user.subscriptionEndDate ? `Ends: ${format(new Date(user.subscriptionEndDate), 'PPP')}`: 'No end date'}</p>
                                </div>
                            )) : (
@@ -165,5 +170,3 @@ export default function SubscriptionTimerPage() {
         </div>
     );
 }
-
-    

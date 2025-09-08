@@ -12,11 +12,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { ArrowRightLeft, User, Wallet, DollarSign, Rocket, Mail, KeyRound, ClipboardPaste } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
+import { auth, db } from '@/lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { ref, onValue, get, update, push, query, orderByChild, equalTo } from 'firebase/database';
 
 interface TransferRequest {
-    id: number;
+    id: string;
     fromUserId: string;
     toUserId: string;
     amount: string;
@@ -27,7 +28,7 @@ interface TransferRequest {
 }
 
 interface UserData {
-    id?: string;
+    uid: string;
     name?: string;
     mobile?: string;
     email?: string;
@@ -38,11 +39,11 @@ interface UserData {
     [key: string]: any; 
 }
 
-const TransferForm = ({ type, currentUser, onTransferSuccess }: { type: 'Regular' | 'Premium', currentUser: UserData | null, onTransferSuccess: (newRequest: TransferRequest) => void }) => {
+const TransferForm = ({ type, currentUser, onTransferSuccess }: { type: 'Regular' | 'Premium', currentUser: UserData | null, onTransferSuccess: (newRequest: Omit<TransferRequest, 'id'>) => void }) => {
     const { toast } = useToast();
     const [amount, setAmount] = useState("");
     const [wallet, setWallet] = useState("");
-    const [recipientId, setRecipientId] = useState("");
+    const [recipientUid, setRecipientUid] = useState("");
     const [recipientName, setRecipientName] = useState("");
     const [otp, setOtp] = useState("");
     const [generatedOtp, setGeneratedOtp] = useState("");
@@ -51,18 +52,19 @@ const TransferForm = ({ type, currentUser, onTransferSuccess }: { type: 'Regular
     const [isSendingOtp, setIsSendingOtp] = useState(false);
 
     useEffect(() => {
-        if (recipientId && recipientId.length > 3) {
-            const allUsers: UserData[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-            const foundUser = allUsers.find(u => u.id === recipientId);
-            if (foundUser) {
-                setRecipientName(foundUser.name || "Unknown User");
-            } else {
-                setRecipientName("User not found");
-            }
+        if (recipientUid && recipientUid.length > 5) { // Assuming UIDs are longer
+            const usersRef = ref(db, `users/${recipientUid}`);
+            get(usersRef).then((snapshot) => {
+                if(snapshot.exists()) {
+                    setRecipientName(snapshot.val().name || "Unknown User");
+                } else {
+                    setRecipientName("User not found");
+                }
+            });
         } else {
             setRecipientName("");
         }
-    }, [recipientId]);
+    }, [recipientUid]);
 
     useEffect(() => {
         if(otp.length === 6 && otp === generatedOtp) {
@@ -79,10 +81,10 @@ const TransferForm = ({ type, currentUser, onTransferSuccess }: { type: 'Regular
     const handlePaste = async () => {
         try {
             const text = await navigator.clipboard.readText();
-            setRecipientId(text);
+            setRecipientUid(text);
             toast({
                 title: "Pasted!",
-                description: "Recipient ID pasted from clipboard.",
+                description: "Recipient UID pasted from clipboard.",
             });
         } catch (err) {
             toast({
@@ -100,28 +102,16 @@ const TransferForm = ({ type, currentUser, onTransferSuccess }: { type: 'Regular
         }
 
         setIsSendingOtp(true);
-        const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        setGeneratedOtp(newOtp);
-
-        const emailBody = `Welcome, ${currentUser.name || 'User'} (${currentUser.id})!
-Your One Time Password is ${newOtp}. Please DO NOT share your OTP with anyone to not Loose any of your Fund ever.
-We will never ask you for any of your password.
-
-Thanks,
-ShipVave Team`;
-
         try {
             const response = await fetch('/api/send-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    to: currentUser.email,
-                    subject: 'One Time password - ShipVave',
-                    body: emailBody,
-                }),
+                body: JSON.stringify({ to: currentUser.email, type: 'transfer' }),
             });
 
             if (response.ok) {
+                const data = await response.json();
+                setGeneratedOtp(data.otp);
                 toast({
                     title: "OTP Sent",
                     description: `An OTP has been sent to your email.`,
@@ -158,7 +148,7 @@ ShipVave Team`;
             return;
         }
 
-        if (!amount || !wallet || !recipientId || !currentUser?.id) {
+        if (!amount || !wallet || !recipientUid || !currentUser?.uid) {
             toast({
                 variant: "destructive",
                 title: "Incomplete Form",
@@ -171,49 +161,27 @@ ShipVave Team`;
              toast({
                 variant: "destructive",
                 title: "Invalid Recipient",
-                description: "Please enter a valid User ID.",
+                description: "Please enter a valid User UID.",
             });
             return;
         }
         
-        const storageKey = type === 'Regular' ? 'next-trade-transfers' : 'next-trade-premium-transfers';
-        const allTransfers: TransferRequest[] = JSON.parse(localStorage.getItem(storageKey) || '[]');
-        
-        const newRequest: TransferRequest = {
-            id: allTransfers.length > 0 ? Math.max(...allTransfers.map(req => req.id)) + 1 : 1,
-            fromUserId: currentUser.id,
-            toUserId: recipientId,
+        const newRequest: Omit<TransferRequest, 'id'> = {
+            fromUserId: currentUser.uid,
+            toUserId: recipientUid,
             amount: `$${amount}`,
             wallet: wallet,
-            status: 'Completed', // Simplified for now
+            status: 'Completed',
             requestDate: new Date().toLocaleDateString('en-CA'),
             type: type
         };
 
-        const updatedTransfers = [...allTransfers, newRequest];
-        localStorage.setItem(storageKey, JSON.stringify(updatedTransfers));
-        
         onTransferSuccess(newRequest);
-
-        toast({
-            title: "Transfer Successful",
-            description: `Successfully transferred $${amount} to ${recipientId}.`,
-        });
-
-        // Add to rotating messages
-        const storedMessages = localStorage.getItem(MESSAGE_STORAGE_KEY);
-        let messages = storedMessages ? JSON.parse(storedMessages) : [];
-        const newMessage = {
-            id: messages.length > 0 ? Math.max(...messages.map((m: any) => m.id)) + 1 : 1,
-            content: `${currentUser.name || 'A user'} just transferred $${amount} to another user.`
-        };
-        messages.push(newMessage);
-        localStorage.setItem(MESSAGE_STORAGE_KEY, JSON.stringify(messages));
 
         // Reset form
         setAmount("");
         setWallet("");
-        setRecipientId("");
+        setRecipientUid("");
         setRecipientName("");
         setOtp("");
         setGeneratedOtp("");
@@ -246,14 +214,14 @@ ShipVave Team`;
                     </Select>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor={`recipientId-${type}`} className="flex items-center gap-2"><User size={16}/>Recipient User ID</Label>
+                    <Label htmlFor={`recipientId-${type}`} className="flex items-center gap-2"><User size={16}/>Recipient User UID</Label>
                     <div className="relative">
                         <Input
                             id={`recipientId-${type}`}
-                            placeholder="Enter recipient's User ID"
+                            placeholder="Enter recipient's User UID"
                             className="h-12 rounded-lg pr-12"
-                            value={recipientId}
-                            onChange={(e) => setRecipientId(e.target.value)}
+                            value={recipientUid}
+                            onChange={(e) => setRecipientUid(e.target.value)}
                             required
                         />
                         <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground" onClick={handlePaste}>
@@ -325,7 +293,7 @@ const HistoryTable = ({ history }: { history: TransferRequest[] }) => (
             <TableHeader>
                 <TableRow>
                     <TableHead>Amount</TableHead>
-                    <TableHead>Recipient ID</TableHead>
+                    <TableHead>Recipient UID</TableHead>
                     <TableHead>From Wallet</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Date</TableHead>
@@ -362,105 +330,96 @@ export default function TransferPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const storedUser = localStorage.getItem('next-trade-logged-in-user');
-        if (storedUser) {
-            const userData = JSON.parse(storedUser);
-            setCurrentUser(userData);
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                const userRef = ref(db, `users/${user.uid}`);
+                onValue(userRef, (snapshot) => {
+                    if(snapshot.exists()) {
+                        setCurrentUser({ uid: user.uid, ...snapshot.val()});
+                        
+                        const transfersRef = ref(db, 'transfers');
+                        const userTransfersQuery = query(transfersRef, orderByChild('fromUserId'), equalTo(user.uid));
 
-            const allRegularTransfers: TransferRequest[] = JSON.parse(localStorage.getItem('next-trade-transfers') || '[]');
-            setRegularHistory(allRegularTransfers.filter(t => t.fromUserId === userData.id));
-
-            const allPremiumTransfers: TransferRequest[] = JSON.parse(localStorage.getItem('next-trade-premium-transfers') || '[]');
-            setPremiumHistory(allPremiumTransfers.filter(t => t.fromUserId === userData.id));
-        }
+                        onValue(userTransfersQuery, (transferSnapshot) => {
+                            const transfersData = transferSnapshot.val();
+                            if(transfersData) {
+                                const allUserTransfers: TransferRequest[] = Object.keys(transfersData).map(key => ({id: key, ...transfersData[key]}));
+                                setRegularHistory(allUserTransfers.filter(t => t.type === 'Regular').reverse());
+                                setPremiumHistory(allUserTransfers.filter(t => t.type === 'Premium').reverse());
+                            } else {
+                                setRegularHistory([]);
+                                setPremiumHistory([]);
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        return () => unsubscribe();
     }, []);
     
-    const handleTransferSuccess = (newRequest: TransferRequest) => {
-        if(newRequest.type === 'Regular') {
-            setRegularHistory(prev => [newRequest, ...prev]);
-        } else {
-            setPremiumHistory(prev => [newRequest, ...prev]);
-        }
+    const handleTransferSuccess = async (newRequest: Omit<TransferRequest, 'id'>) => {
+        if (!currentUser) return;
+        
+        const senderRef = ref(db, `users/${newRequest.fromUserId}`);
+        const recipientRef = ref(db, `users/${newRequest.toUserId}`);
 
-        let updatedSender = null;
+        const transferAmount = parseFloat(newRequest.amount.replace('$', '').replace(/,/g, ''));
+        
+        try {
+            const senderSnapshot = await get(senderRef);
+            const recipientSnapshot = await get(recipientRef);
 
-        // Update sender's balance
-        if (currentUser) {
+            if (!senderSnapshot.exists() || !recipientSnapshot.exists()) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Sender or recipient not found.' });
+                return;
+            }
+
+            const senderData = senderSnapshot.val();
+            const recipientData = recipientSnapshot.val();
+
             const walletKeyMap: { [key: string]: string } = {
                 'Monthly Income': 'monthlyIncome',
                 'Yearly Income': 'oneYearIncome',
                 'Invest Wallet': 'investWallet',
-                'Premium Wallet': 'investWalletPremium',
             };
-            const walletKey = walletKeyMap[newRequest.wallet];
-            if (walletKey) {
-                 const currentBalanceStr = (currentUser[walletKey] as string | undefined)?.replace('$', '').replace(/,/g, '') || '0';
-                 const currentBalance = parseFloat(currentBalanceStr);
-                 const transferAmount = parseFloat(newRequest.amount.replace('$', '').replace(/,/g, ''));
+            const senderWalletKey = walletKeyMap[newRequest.wallet];
+            const senderBalance = parseFloat((senderData[senderWalletKey] || '$0').replace('$', ''));
 
-                 if (!isNaN(currentBalance) && !isNaN(transferAmount) && currentBalance >= transferAmount) {
-                     const newBalance = currentBalance - transferAmount;
-                     updatedSender = { ...currentUser, [walletKey]: `$${newBalance.toFixed(2)}` };
-                     setCurrentUser(updatedSender);
-                     localStorage.setItem('next-trade-logged-in-user', JSON.stringify(updatedSender));
-                 } else {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Transfer Failed',
-                        description: 'Insufficient funds.'
-                    });
-                    // Revert local state change if transfer fails
-                    if(newRequest.type === 'Regular') {
-                        setRegularHistory(prev => prev.filter(t => t.id !== newRequest.id));
-                    } else {
-                        setPremiumHistory(prev => prev.filter(t => t.id !== newRequest.id));
-                    }
-                    return; // Stop execution
-                 }
+            if (senderBalance < transferAmount) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Insufficient funds.' });
+                return;
             }
-        }
-        
-        // Update recipient's balance
-        const allUsers: UserData[] = JSON.parse(localStorage.getItem('next-trade-users') || '[]');
-        const recipientIndex = allUsers.findIndex(u => u.id === newRequest.toUserId);
 
-        if (recipientIndex === -1) {
+            const newSenderBalance = senderBalance - transferAmount;
+
+            const recipientWalletKey = newRequest.type === 'Premium' ? 'investWalletPremium' : 'investWallet';
+            const recipientBalance = parseFloat((recipientData[recipientWalletKey] || '$0').replace('$', ''));
+            const newRecipientBalance = recipientBalance + transferAmount;
+
+            const updates: { [key: string]: any } = {};
+            updates[`/users/${newRequest.fromUserId}/${senderWalletKey}`] = `$${newSenderBalance.toFixed(2)}`;
+            updates[`/users/${newRequest.toUserId}/${recipientWalletKey}`] = `$${newRecipientBalance.toFixed(2)}`;
+
+            await push(ref(db, 'transfers'), newRequest);
+            await update(ref(db), updates);
+
             toast({
-                variant: 'destructive',
-                title: 'Recipient Not Found',
-                description: `User with ID ${newRequest.toUserId} does not exist.`
+                title: "Transfer Successful",
+                description: `Successfully transferred $${transferAmount} to ${recipientData.name}.`,
             });
-            // Revert sender's balance change.
-            if(updatedSender && currentUser) {
-                setCurrentUser(currentUser);
-                localStorage.setItem('next-trade-logged-in-user', JSON.stringify(currentUser));
-            }
-            return;
+
+            // Add rotating message
+             const messagesRef = ref(db, 'messages');
+             const newMessage = {
+                 content: `${senderData.name || 'A user'} just transferred $${transferAmount} to another user.`,
+                 timestamp: Date.now(),
+             };
+             push(messagesRef, newMessage);
+
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Transfer Failed', description: 'An error occurred during the transfer.' });
         }
-        
-        const transferAmount = parseFloat(newRequest.amount.replace('$', '').replace(/,/g, ''));
-        const recipient = allUsers[recipientIndex];
-
-        // Regular transfers go to 'Invest Wallet', Premium to 'Premium Wallet'
-        const recipientWalletKey = newRequest.type === 'Premium' ? 'investWalletPremium' : 'investWallet';
-
-        const currentRecipientBalanceStr = (recipient[recipientWalletKey] as string | undefined)?.replace('$', '').replace(/,/g, '') || '0';
-        const currentRecipientBalance = parseFloat(currentRecipientBalanceStr);
-
-        if (!isNaN(transferAmount) && !isNaN(currentRecipientBalance)) {
-            const newRecipientBalance = currentRecipientBalance + transferAmount;
-            allUsers[recipientIndex][recipientWalletKey] = `$${newRecipientBalance.toFixed(2)}`;
-        }
-
-        // Also update the sender's data in the main user list
-        if (updatedSender) {
-            const senderIndex = allUsers.findIndex(u => u.id === updatedSender.id);
-            if(senderIndex !== -1) {
-                allUsers[senderIndex] = updatedSender;
-            }
-        }
-        
-        localStorage.setItem('next-trade-users', JSON.stringify(allUsers));
     }
 
     return (
@@ -529,5 +488,3 @@ export default function TransferPage() {
         </UserLayout>
     );
 }
-
-    
