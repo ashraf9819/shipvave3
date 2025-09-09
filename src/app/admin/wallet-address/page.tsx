@@ -105,7 +105,7 @@ export default function AdminWalletAddressPage() {
              {filteredAddresses.length > 0 ? (
                 <Card>
                     <CardHeader>
-                        <CardTitle>All Saved Addresses</CardTitle>
+                        <CardTitle>Wallet History</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <Table>
