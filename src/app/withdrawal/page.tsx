@@ -16,8 +16,6 @@ import { auth, db } from '@/lib/firebase';
 import { onValue, ref, push, query, orderByChild, equalTo, update } from 'firebase/database';
 import { onAuthStateChanged } from 'firebase/auth';
 
-const MESSAGE_STORAGE_KEY = 'next-trade-rotating-messages';
-
 interface WalletAddress {
     id: string;
     userId: string;
@@ -71,6 +69,7 @@ export default function WithdrawalPage() {
     const [walletAddress, setWalletAddress] = useState("");
     const [userData, setUserData] = useState<UserData | null>(null);
     const [withdrawalHistory, setWithdrawalHistory] = useState<WithdrawalRequest[]>([]);
+    const [savedAddresses, setSavedAddresses] = useState<WalletAddress[]>([]);
     const [otp, setOtp] = useState("");
     const [generatedOtp, setGeneratedOtp] = useState("");
     const [otpSent, setOtpSent] = useState(false);
@@ -102,10 +101,27 @@ export default function WithdrawalPage() {
                         setWithdrawalHistory([]);
                     }
                 });
+                
+                // Fetch user's saved wallet addresses
+                const addressesRef = query(ref(db, 'walletAddresses'), orderByChild('userId'), equalTo(user.uid));
+                onValue(addressesRef, (snapshot) => {
+                    const addressesData = snapshot.val();
+                    if (addressesData) {
+                        const addressesList: WalletAddress[] = Object.keys(addressesData).map(key => ({
+                            id: key,
+                            ...addressesData[key]
+                        }));
+                        setSavedAddresses(addressesList);
+                    } else {
+                        setSavedAddresses([]);
+                    }
+                });
+
 
             } else {
                 setUserData(null);
                 setWithdrawalHistory([]);
+                setSavedAddresses([]);
             }
         });
         return () => unsubscribeAuth();
@@ -309,14 +325,27 @@ export default function WithdrawalPage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="wallet-address">Select Wallet Address</Label>
-                                        <Input
-                                            id="wallet-address"
-                                            placeholder="Enter your wallet address"
-                                            className="h-12 rounded-full"
-                                            value={walletAddress}
-                                            onChange={(e) => setWalletAddress(e.target.value)}
-                                            required
-                                        />
+                                        <Select onValueChange={setWalletAddress} value={walletAddress} required>
+                                            <SelectTrigger id="wallet-address" className="h-12 rounded-full">
+                                                <SelectValue placeholder="Select a saved wallet address" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {savedAddresses.length > 0 ? (
+                                                    savedAddresses.map(addr => (
+                                                        <SelectItem key={addr.id} value={addr.address}>
+                                                            <span className="font-semibold">{addr.walletType}:</span>
+                                                            <span className="font-mono text-xs ml-2">{addr.address}</span>
+                                                        </SelectItem>
+                                                    ))
+                                                ) : (
+                                                    <SelectItem value="none" disabled>No saved addresses found.</SelectItem>
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                         <p className="text-xs text-muted-foreground px-2">
+                                            You can add or manage addresses on the {' '}
+                                            <a href="/wallet" className="text-primary underline">Wallet</a> page.
+                                        </p>
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="amount">Amount to be Withdraw</Label>

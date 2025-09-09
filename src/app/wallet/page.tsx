@@ -1,120 +1,241 @@
 
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { 
-    LayoutDashboard, Landmark, CircleDollarSign, ArrowRightLeft, 
-    Lock, Wallet, Users, Trophy, Gift, LifeBuoy, Settings, 
-    LogOut, ChevronsLeft, X 
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { SheetClose } from "@/components/ui/sheet";
-import { Logo } from "@/components/logo";
-import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { ref, onValue, push, remove, query, orderByChild, equalTo } from 'firebase/database';
 
-const navItems = [
-  { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-  { href: "/deposit", icon: Landmark, label: "Deposit" },
-  { href: "/withdrawal", icon: CircleDollarSign, label: "Withdrawal" },
-  { href: "/transfer", icon: ArrowRightLeft, label: "Transfer" },
-  { href: "/premium-deposit", icon: Lock, label: "Premium Deposit" },
-  { href: "/gift-crate", icon: Gift, label: "Gift Crate" },
-  { href: "/referrals", icon: Users, label: "My Referrals" },
-  { href: "/support", icon: LifeBuoy, label: "Support" },
-  { href: "/profile", icon: Settings, label: "Settings" },
-];
+import { UserLayout } from '@/components/user-layout';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Trash2, Copy, Wallet2, PlusCircle } from 'lucide-react';
 
-interface UserProfile {
-    uid?: string;
-    name?: string;
-    email?: string;
-    avatarUrl?: string;
+import { auth, db } from '@/lib/firebase';
+
+interface WalletAddress {
+    id: string;
+    userId: string;
+    walletType: string;
+    address: string;
+    createdAt: string;
 }
 
-const NavLink = ({ item, isMobile, onLinkClick }: { item: typeof navItems[0], isMobile: boolean, onLinkClick: (href: string) => void }) => {
-  const pathname = usePathname();
-  const isActive = pathname === item.href;
+interface User {
+    uid: string;
+}
 
-  const link = (
-    <Link
-      href={item.href}
-      onClick={() => onLinkClick(item.href)}
-      className={cn(
-        "flex items-center gap-4 rounded-lg p-3 transition-colors duration-200",
-        isActive
-          ? "bg-primary/90 text-primary-foreground font-semibold shadow-lg dark:bg-primary"
-          : "text-primary-foreground/80 hover:bg-primary/80 hover:text-primary-foreground dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
-      )}
-    >
-      <item.icon className="h-5 w-5" />
-      <span className="text-sm font-medium">{item.label}</span>
-    </Link>
-  );
+export default function WalletPage() {
+    const { toast } = useToast();
+    const router = useRouter();
 
-  return isMobile ? <SheetClose asChild>{link}</SheetClose> : link;
-};
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
+    const [savedAddresses, setSavedAddresses] = useState<WalletAddress[]>([]);
 
-const UserProfileCard = ({ user }: { user: UserProfile }) => (
-    <div className="flex items-center gap-4 p-4 border-b border-primary-foreground/20 dark:border-gray-800">
-        <Avatar className="h-12 w-12 border-2 border-primary-foreground/50">
-            <AvatarImage src={user.avatarUrl} alt={user.name} />
-            <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
-        </Avatar>
-        <div>
-            <p className="font-bold text-primary-foreground dark:text-white">{user.name || "User"}</p>
-            <p className="text-xs text-primary-foreground/80 dark:text-gray-400">{user.email || "user@example.com"}</p>
-        </div>
-    </div>
-);
+    const [walletType, setWalletType] = useState('');
+    const [address, setAddress] = useState('');
 
-export const NavContent = ({ user, isMobile = false, onLinkClick }: { user: UserProfile | null, isMobile?: boolean, onLinkClick: (href: string) => void }) => {
-  const router = useRouter();
-  
-  const handleLogout = () => {
-      signOut(auth).then(() => {
-        onLinkClick('/landing');
-        router.push('/landing');
-      });
-  }
+    useEffect(() => {
+        const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                setCurrentUser({ uid: user.uid });
+                const addressesRef = query(ref(db, 'walletAddresses'), orderByChild('userId'), equalTo(user.uid));
+                onValue(addressesRef, (snapshot) => {
+                    const data = snapshot.val();
+                    const addressesList: WalletAddress[] = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
+                    setSavedAddresses(addressesList);
+                });
+            } else {
+                router.push('/login');
+            }
+        });
+        return () => unsubscribeAuth();
+    }, [router]);
 
-  const logoutButton = (
-    <button
-        onClick={handleLogout}
-        className="flex w-full items-center justify-center gap-4 rounded-lg px-4 py-3 text-base text-primary-foreground/80 bg-primary/80 hover:bg-primary hover:text-primary-foreground dark:text-gray-300 dark:bg-gray-800/50 dark:hover:bg-gray-800 dark:hover:text-white"
-    >
-        <LogOut className="h-5 w-5" />
-        <span>Log Out</span>
-    </button>
-  );
+    const handleCopy = (addr: string) => {
+        navigator.clipboard.writeText(addr);
+        toast({
+            title: "Copied!",
+            description: "The wallet address has been copied to your clipboard.",
+        });
+    };
 
-  return (
-    <div className="flex h-full flex-col bg-primary text-primary-foreground dark:bg-gray-900 dark:text-white">
-        <header className="flex items-center justify-between p-4 border-b border-primary-foreground/20 dark:border-gray-800">
-            <Logo className="text-primary-foreground dark:text-white" />
-        </header>
+    const handleAddAddress = () => {
+        if (!walletType || !address) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Please select a wallet type and enter an address.',
+            });
+            return;
+        }
 
-        {user && <UserProfileCard user={user} />}
-      
-        <nav className="flex-grow space-y-2 p-4 overflow-y-auto">
-          {navItems.map((item) => <NavLink key={item.href} item={item} isMobile={isMobile} onLinkClick={onLinkClick} />)}
-        </nav>
+        if (!currentUser) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'You must be logged in to add an address.',
+            });
+            return;
+        }
 
-        <div className="mt-auto p-4 border-t border-primary-foreground/20 dark:border-gray-800">
-            {isMobile ? <SheetClose asChild>{logoutButton}</SheetClose> : logoutButton}
-        </div>
-    </div>
-  )
-};
+        const newAddress = {
+            userId: currentUser.uid,
+            walletType,
+            address,
+            createdAt: new Date().toISOString().split('T')[0],
+        };
 
-export function Sidebar({ user, onLinkClick }: { user: UserProfile | null, onLinkClick: (href: string) => void }) {
-  return (
-    <div className="hidden md:block w-72 border-r bg-primary dark:bg-gray-900">
-        <NavContent user={user} onLinkClick={onLinkClick} />
-    </div>
-  );
+        const addressesRef = ref(db, 'walletAddresses');
+        push(addressesRef, newAddress).then(() => {
+            toast({
+                title: 'Address Added',
+                description: 'Your new wallet address has been saved.',
+            });
+            setWalletType('');
+            setAddress('');
+        }).catch(() => {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to save address.',
+            });
+        });
+    };
+
+    const handleDeleteAddress = (addressId: string) => {
+        const addressRef = ref(db, `walletAddresses/${addressId}`);
+        remove(addressRef).then(() => {
+            toast({
+                title: 'Address Removed',
+                description: 'The wallet address has been deleted.',
+            });
+        }).catch(() => {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to delete address.',
+            });
+        });
+    };
+
+    return (
+        <UserLayout>
+            <div className="space-y-8">
+                <header>
+                    <h1 className="text-3xl font-bold font-headline flex items-center gap-3">
+                        <Wallet2 className="text-primary" />
+                        My Wallets
+                    </h1>
+                    <p className="text-muted-foreground mt-1">Manage your saved wallet addresses for withdrawals.</p>
+                </header>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Add New Wallet Address</CardTitle>
+                        <CardDescription>Save a new address to use for future withdrawals.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="wallet-type">Wallet Type</Label>
+                                <Select value={walletType} onValueChange={setWalletType}>
+                                    <SelectTrigger id="wallet-type">
+                                        <SelectValue placeholder="Select a type (e.g., USDT-BEP20)" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="USDT-BEP20">USDT-BEP20</SelectItem>
+                                        <SelectItem value="BTC">BTC</SelectItem>
+                                        <SelectItem value="ETH">ETH</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="address">Wallet Address</Label>
+                                <Input
+                                    id="address"
+                                    placeholder="Enter your wallet address"
+                                    value={address}
+                                    onChange={(e) => setAddress(e.target.value)}
+                                />
+                            </div>
+                        </div>
+                        <div className="flex justify-end">
+                            <Button onClick={handleAddAddress}>
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Add Address
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Saved Addresses</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Wallet Type</TableHead>
+                                    <TableHead>Address</TableHead>
+                                    <TableHead>Added On</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {savedAddresses.length > 0 ? (
+                                    savedAddresses.map((addr) => (
+                                        <TableRow key={addr.id}>
+                                            <TableCell className="font-medium">{addr.walletType}</TableCell>
+                                            <TableCell className="font-mono text-xs">{addr.address}</TableCell>
+                                            <TableCell>{addr.createdAt}</TableCell>
+                                            <TableCell className="text-right">
+                                                <div className="flex justify-end items-center gap-2">
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCopy(addr.address)}>
+                                                        <Copy className="h-4 w-4" />
+                                                    </Button>
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive">
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent>
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                <AlertDialogDescription>
+                                                                    This will permanently delete this wallet address. This action cannot be undone.
+                                                                </AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                <AlertDialogAction onClick={() => handleDeleteAddress(addr.id)}>Delete</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                                            You haven't saved any wallet addresses yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        </UserLayout>
+    );
 }

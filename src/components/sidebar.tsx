@@ -5,17 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { 
     LayoutDashboard, Landmark, CircleDollarSign, ArrowRightLeft, 
-    Lock, Wallet, Users, Trophy, Gift, LifeBuoy, Settings, 
-    LogOut, ChevronsLeft, X 
+    Lock, Wallet2, Users, Trophy, Gift, LifeBuoy, Settings, 
+    LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "./ui/button";
-import { useState, useEffect } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { SheetClose } from "./ui/sheet";
 import { Logo } from "./logo";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -23,6 +21,7 @@ const navItems = [
   { href: "/withdrawal", icon: CircleDollarSign, label: "Withdrawal" },
   { href: "/transfer", icon: ArrowRightLeft, label: "Transfer" },
   { href: "/premium-deposit", icon: Lock, label: "Premium Deposit" },
+  { href: "/wallet", icon: Wallet2, label: "Wallet" },
   { href: "/gift-crate", icon: Gift, label: "Gift Crate" },
   { href: "/referrals", icon: Users, label: "My Referrals" },
   { href: "/support", icon: LifeBuoy, label: "Support" },
