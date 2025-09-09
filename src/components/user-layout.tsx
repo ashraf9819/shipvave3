@@ -15,6 +15,7 @@ import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { ref, onValue } from "firebase/database";
 import ContentProtector from "./content-protector";
+import { Card } from "@/components/ui/card";
 
 interface UserProfile {
     uid?: string;
