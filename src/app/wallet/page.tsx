@@ -177,7 +177,7 @@ export default function WalletPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Saved Addresses</CardTitle>
+                        <CardTitle>Wallet History</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <Table>
