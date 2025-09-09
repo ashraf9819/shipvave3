@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect } from 'react';
@@ -111,7 +110,7 @@ export default function PremiumDepositPage() {
                             ...allDepositsData[key]
                         }));
                         const userDeposits = allDeposits.filter(d => d.type === 'Premium');
-                        setHistory(userDeposits);
+                        setHistory(userDeposits.reverse());
                     }
                 });
 
