@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Eye, EyeOff, Users, ArrowRightLeft, Trash2, Search } from "lucide-react";
+import { Eye, EyeOff, Users, ArrowRightLeft, Trash2, Search, Download } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -121,18 +121,86 @@ export default function UserDataPage() {
         setVisiblePasswords(prev => ({ ...prev, [userId]: !prev[userId] }));
     };
 
+    const escapeCsvCell = (cell: any) => {
+        if (cell === undefined || cell === null) {
+            return '';
+        }
+        const cellStr = String(cell);
+        if (cellStr.includes('"') || cellStr.includes(',') || cellStr.includes('\n')) {
+            return `"${cellStr.replace(/"/g, '""')}"`;
+        }
+        return cellStr;
+    };
+
+
+    const handleExportCsv = () => {
+        const headers = [
+            "User UID", "Name", "Email", "Phone", "Password",
+            "Invest Wallet", "Monthly Income", "Total Income", "Subscription",
+            "Premium Wallet", "Yearly Income", "Bonus Subscription",
+            "Container Wallet", "Monthly Rent", "Referral ID", "Referred By",
+            "Total Referrals"
+        ];
+
+        const csvContent = [
+            headers.join(','),
+            ...allUserData.map(user => [
+                escapeCsvCell(user.uid),
+                escapeCsvCell(user.name),
+                escapeCsvCell(user.email),
+                escapeCsvCell(user.mobile),
+                escapeCsvCell(user.password),
+                escapeCsvCell(user.investWallet),
+                escapeCsvCell(user.monthlyIncome),
+                escapeCsvCell(user.totalIncome),
+                escapeCsvCell(user.subscription),
+                escapeCsvCell(user.investWalletPremium),
+                escapeCsvCell(user.oneYearIncome),
+                escapeCsvCell(user.bonusSubscription),
+                escapeCsvCell(user.containerWallet),
+                escapeCsvCell(user.monthlyRent),
+                escapeCsvCell(user.referralId),
+                escapeCsvCell(user.referredBy),
+                escapeCsvCell(user.referredUsers.length),
+            ].join(','))
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        if (link.href) {
+            URL.revokeObjectURL(link.href);
+        }
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.setAttribute('download', `shipvave_user_data_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        toast({
+            title: "Export Successful",
+            description: "User data has been downloaded as a CSV file.",
+        });
+    };
+
     return (
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold">User Data Overview</h1>
-                <div className="relative w-full max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input 
-                        placeholder="Search by name, email..." 
-                        className="h-12 rounded-full bg-background pl-10"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                <div className="flex w-full md:w-auto items-center gap-2">
+                    <div className="relative w-full max-w-sm">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Input 
+                            placeholder="Search by name, email..." 
+                            className="h-12 rounded-full bg-background pl-10"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                     <Button onClick={handleExportCsv} className="h-12 rounded-full">
+                        <Download className="mr-2 h-4 w-4" />
+                        Export CSV
+                    </Button>
                 </div>
             </div>
 
