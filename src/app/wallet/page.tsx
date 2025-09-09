@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { ref, onValue, push, remove, query, orderByChild, equalTo } from 'firebase/database';
 
 import { UserLayout } from '@/components/user-layout';
@@ -49,7 +49,7 @@ export default function WalletPage() {
                 onValue(addressesRef, (snapshot) => {
                     const data = snapshot.val();
                     const addressesList: WalletAddress[] = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
-                    setSavedAddresses(addressesList);
+                    setSavedAddresses(addressesList.reverse());
                 });
             } else {
                 router.push('/login');
