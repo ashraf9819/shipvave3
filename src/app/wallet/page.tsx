@@ -85,7 +85,7 @@ export default function WalletPage() {
             return;
         }
 
-        const newAddress = {
+        const newAddressData = {
             userId: currentUser.uid,
             walletType,
             address,
@@ -93,7 +93,11 @@ export default function WalletPage() {
         };
 
         const addressesRef = ref(db, 'walletAddresses');
-        push(addressesRef, newAddress).then(() => {
+        const newAddressRef = push(addressesRef, newAddressData);
+        
+        newAddressRef.then((newRef) => {
+            const newAddressWithId: WalletAddress = { ...newAddressData, id: newRef.key! };
+            setSavedAddresses(prevAddresses => [newAddressWithId, ...prevAddresses]);
             toast({
                 title: 'Address Added',
                 description: 'Your new wallet address has been saved.',
