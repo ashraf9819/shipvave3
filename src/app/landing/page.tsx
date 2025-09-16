@@ -121,9 +121,9 @@ export default function LandingPage() {
         </section>
 
         {/* Trusted By Section */}
-        <section className="py-16 bg-gray-800/50">
+        <section className="py-16 bg-gray-0/0">
           <div className="container mx-auto px-5 sm:px-6 lg:px-8 text-center">
-            <h3 className="text-xl font-bold font-headline text-blue-400 mb-8">
+            <h3 className="text-xl font-bold font-headline text-blue-400 mb-0">
                 Trusted by the world's leading companies
             </h3>
             <LogoCarousel />

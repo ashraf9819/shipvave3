@@ -34,7 +34,6 @@ export default function ProfilePage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<UserProfile>({});
-    const [referredUsers, setReferredUsers] = useState([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { theme, setTheme } = useTheme();
 
@@ -46,21 +45,6 @@ export default function ProfilePage() {
                     if (snapshot.exists()) {
                         const userData = snapshot.val();
                         setUser({ uid: firebaseUser.uid, ...userData });
-                        
-                        // Fetch referred users
-                        if (userData.referralId) {
-                            const allUsersRef = ref(db, 'users');
-                            onValue(allUsersRef, (allUsersSnapshot) => {
-                                const allUsers = allUsersSnapshot.val();
-                                const referred = [];
-                                for(const key in allUsers) {
-                                    if(allUsers[key].referredBy === userData.referralId) {
-                                        referred.push(allUsers[key]);
-                                    }
-                                }
-                                setReferredUsers(referred);
-                            });
-                        }
                     }
                 });
             } else {
@@ -217,41 +201,6 @@ export default function ProfilePage() {
                                 onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
                                 aria-label="Toggle theme"
                             />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Users className="h-5 w-5" />
-                            <span>Referral</span>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label htmlFor="referralId">Your Referral ID</Label>
-                            <div className="relative">
-                                <Input id="referralId" value={user.referralId || ""} readOnly className="pr-10 bg-muted/50" />
-                                <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => user.referralId && navigator.clipboard.writeText(user.referralId)}>
-                                    <Copy className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="rounded-lg bg-muted/50 p-4 text-center space-y-2">
-                                <p className="text-2xl font-bold">{referredUsers.length || 0}</p>
-                                <p className="text-sm text-muted-foreground">Total Referrals</p>
-                                <Button asChild variant="link" size="sm">
-                                    <Link href="/referrals">
-                                        <Eye className="mr-2 h-4 w-4" /> View
-                                    </Link>
-                                </Button>
-                            </div>
-                            <div className="rounded-lg bg-muted/50 p-4 text-center">
-                                <p className="text-2xl font-bold">{user.referralEarnings || "$0.00"}</p>
-                                <p className="text-sm text-muted-foreground">Referral Earnings</p>
-                            </div>
                         </div>
                     </CardContent>
                 </Card>
