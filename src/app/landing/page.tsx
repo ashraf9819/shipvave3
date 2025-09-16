@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetClose, SheetTrigger } from "@/components/ui/sheet";
-import { Ship, Globe, Anchor, Mail, Phone, Menu, LifeBuoy, TrendingUp, ShieldCheck, Star, Zap, Cog } from "lucide-react";
+import { Ship, Globe, Anchor, Mail, Phone, Menu, LifeBuoy, TrendingUp, ShieldCheck, Star, Zap, Cog, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
@@ -362,5 +362,3 @@ export default function LandingPage() {
     </div>
   );
 }
-
-    
