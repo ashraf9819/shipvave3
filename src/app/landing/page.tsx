@@ -29,19 +29,19 @@ const testimonials = [
     quote: "Shipvave has revolutionized our supply chain. Their real-time tracking and dedicated support are second to none. We've seen a 30% increase in efficiency since partnering with them.",
     name: "John Doe",
     title: "CEO, Global Imports",
-    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/t1.jpg",
+    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/only%20one%20man%20smling%20and%20bussines%20man.jpg",
   },
   {
     quote: "As a small business, international shipping was always a challenge. Shipvave made it simple and affordable. Their team is always ready to help. Highly recommended!",
     name: "Jane Smith",
     title: "Founder, Artisan Crafts",
-    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/t2.jpg",
+    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/only%20one%20man%20smling%20and%20bussines%20man%20(1).jpg",
   },
    {
     quote: "The reliability and professionalism of Shipvave are unmatched. We trust them with our most critical shipments, and they have never let us down. A truly world-class logistics partner.",
     name: "Samuel Lee",
     title: "Operations Director, TechCorp",
-    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/t3.jpg",
+    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/only%20one%20man%20smling%20and%20bussines%20man%20(2).jpg",
   },
 ];
 
@@ -123,7 +123,7 @@ export default function LandingPage() {
         {/* Trusted By Section */}
         <section className="py-16 bg-gray-800/50">
           <div className="container mx-auto px-5 sm:px-6 lg:px-8 text-center">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-8">
+            <h3 className="text-xl font-bold font-headline text-blue-400 mb-8">
                 Trusted by the world's leading companies
             </h3>
             <LogoCarousel />
@@ -143,7 +143,7 @@ export default function LandingPage() {
                   We leverage cutting-edge technology and a worldwide network of experts to provide unparalleled service and transparency. Trust us to be the anchor of your supply chain.
                 </p>
               </div>
-              <div className="relative h-80 w-full rounded-lg overflow-hidden shadow-2xl">
+              <div className="relative h-96 w-full rounded-lg overflow-hidden shadow-2xl">
                  <Image src="https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/Shipvave%20(1).png" alt="Shipvave Team" fill className="object-cover" data-ai-hint="logistics team meeting" />
               </div>
             </div>
@@ -252,7 +252,7 @@ export default function LandingPage() {
                 <p className="mt-2 text-gray-400">Countries Served</p>
               </div>
               <div>
-                <h4 className="text-4xl font-bold text-blue-400">2M+</h4>
+                <h4 className="text-4xl font-bold text-blue-400">50M+</h4>
                 <p className="mt-2 text-gray-400">Packages Delivered</p>
               </div>
               <div>
