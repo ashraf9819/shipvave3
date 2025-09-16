@@ -24,6 +24,27 @@ const NavLink = ({ href, children, isMobile = false }: { href: string; children:
   return isMobile ? <SheetClose asChild>{link}</SheetClose> : link;
 };
 
+const testimonials = [
+  {
+    quote: "Shipvave has revolutionized our supply chain. Their real-time tracking and dedicated support are second to none. We've seen a 30% increase in efficiency since partnering with them.",
+    name: "John Doe",
+    title: "CEO, Global Imports",
+    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/t1.jpg",
+  },
+  {
+    quote: "As a small business, international shipping was always a challenge. Shipvave made it simple and affordable. Their team is always ready to help. Highly recommended!",
+    name: "Jane Smith",
+    title: "Founder, Artisan Crafts",
+    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/t2.jpg",
+  },
+   {
+    quote: "The reliability and professionalism of Shipvave are unmatched. We trust them with our most critical shipments, and they have never let us down. A truly world-class logistics partner.",
+    name: "Samuel Lee",
+    title: "Operations Director, TechCorp",
+    avatar: "https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/t3.jpg",
+  },
+];
+
 export default function LandingPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -102,7 +123,6 @@ export default function LandingPage() {
         {/* Trusted By Section */}
         <section className="py-12 bg-gray-900">
           <div className="container mx-auto px-5 sm:px-6 lg:px-8 text-center">
-        
             <div className="mt-8">
               <LogoCarousel />
             </div>
@@ -214,7 +234,7 @@ export default function LandingPage() {
         </section>
 
         {/* Stats Section */}
-        <section id="stats" className="py-20 bg-gray-800">
+        <section id="stats" className="py-20 bg-gray-800 relative bg-cover bg-center" style={{backgroundImage: "linear-gradient(rgba(31, 41, 55, 0.9), rgba(31, 41, 55, 0.9)), url('https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/map.jpg')"}}>
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
               <div>
@@ -232,9 +252,40 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* Testimonials Section */}
+        <section id="testimonials" className="py-20 bg-gray-900">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="text-center mb-12">
+                    <h3 className="text-3xl font-bold font-headline text-blue-400">What Our Clients Say</h3>
+                    <p className="mt-4 max-w-2xl mx-auto text-gray-300">
+                        We pride ourselves on providing top-notch service. Here's what our customers have to say.
+                    </p>
+                </div>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {testimonials.map((testimonial, index) => (
+                        <Card key={index} className="bg-gray-800/50 border-gray-700 text-left flex flex-col">
+                            <CardContent className="pt-6 flex-grow">
+                                <p className="text-gray-300 italic">"{testimonial.quote}"</p>
+                            </CardContent>
+                            <CardHeader className="flex-row gap-4 items-center pt-4">
+                                <Image src={testimonial.avatar} alt={testimonial.name} width={50} height={50} className="rounded-full" data-ai-hint="person portrait"/>
+                                <div>
+                                    <CardTitle className="text-base text-white">{testimonial.name}</CardTitle>
+                                    <p className="text-sm text-gray-400">{testimonial.title}</p>
+                                    <div className="flex text-yellow-400 mt-1">
+                                        <Star className="h-4 w-4 fill-current" /><Star className="h-4 w-4 fill-current" /><Star className="h-4 w-4 fill-current" /><Star className="h-4 w-4 fill-current" /><Star className="h-4 w-4 fill-current" />
+                                    </div>
+                                </div>
+                            </CardHeader>
+                        </Card>
+                    ))}
+                </div>
+            </div>
+        </section>
         
         {/* Contact Us Section */}
-        <section id="contact" className="py-20 bg-gray-900">
+        <section id="contact" className="py-20 bg-gray-800">
            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
              <div className="max-w-3xl mx-auto text-center">
                 <h3 className="text-3xl font-bold font-headline text-blue-400">Get in Touch</h3>
@@ -242,10 +293,10 @@ export default function LandingPage() {
                     Have a question or need a quote? Our team is ready to help you with all your shipping needs.
                 </p>
             </div>
-             <div className="mt-12 grid md:grid-cols-2 gap-8 items-start">
-                <div className="space-y-6">
+             <div className="mt-12 grid md:grid-cols-2 gap-12 items-start">
+                <div className="space-y-8">
                     <div className="flex items-start gap-4">
-                        <div className="p-3 bg-gray-800/50 rounded-full">
+                        <div className="p-3 bg-gray-900/50 rounded-full">
                             <Mail className="h-6 w-6 text-blue-400"/>
                         </div>
                         <div>
@@ -255,7 +306,7 @@ export default function LandingPage() {
                         </div>
                     </div>
                      <div className="flex items-start gap-4">
-                        <div className="p-3 bg-gray-800/50 rounded-full">
+                        <div className="p-3 bg-gray-900/50 rounded-full">
                             <Phone className="h-6 w-6 text-blue-400"/>
                         </div>
                         <div>
@@ -265,25 +316,29 @@ export default function LandingPage() {
                         </div>
                     </div>
                 </div>
-                <form className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="name" className="text-gray-400">Name</Label>
-                            <Input id="name" placeholder="Your Name" className="bg-gray-800 border-gray-600 h-12 rounded-lg text-white" />
-                        </div>
-                         <div className="space-y-2">
-                            <Label htmlFor="email" className="text-gray-400">Email</Label>
-                            <Input id="email" type="email" placeholder="your.email@example.com" className="bg-gray-800 border-gray-600 h-12 rounded-lg text-white" />
-                        </div>
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="message" className="text-gray-400">Message</Label>
-                        <Textarea id="message" placeholder="How can we help you?" className="bg-gray-800 border-gray-600 rounded-lg text-white" rows={5} />
-                    </div>
-                    <Button type="submit" className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold h-12 rounded-lg">
-                        Send Message
-                    </Button>
-                </form>
+                <Card className="bg-gray-900/50 border-gray-700">
+                    <CardContent className="p-6">
+                        <form className="space-y-4">
+                            <div className="grid sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="name" className="text-gray-400">Name</Label>
+                                    <Input id="name" placeholder="Your Name" className="bg-gray-800 border-gray-600 h-12 rounded-lg text-white" />
+                                </div>
+                                 <div className="space-y-2">
+                                    <Label htmlFor="email" className="text-gray-400">Email</Label>
+                                    <Input id="email" type="email" placeholder="your.email@example.com" className="bg-gray-800 border-gray-600 h-12 rounded-lg text-white" />
+                                </div>
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="message" className="text-gray-400">Message</Label>
+                                <Textarea id="message" placeholder="How can we help you?" className="bg-gray-800 border-gray-600 rounded-lg text-white" rows={5} />
+                            </div>
+                            <Button type="submit" className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold h-12 rounded-lg">
+                                Send Message
+                            </Button>
+                        </form>
+                    </CardContent>
+                </Card>
              </div>
            </div>
         </section>
