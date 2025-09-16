@@ -80,7 +80,7 @@ export default function PremiumDepositPage() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [history, setHistory] = useState<DepositRequest[]>([]);
      const [depositSettings, setDepositSettings] = useState<DepositSettings>({
-        qrCodeUrl: 'https://storage.googleapis.com/studioprompt-hosting-apps-pub/qr-code-new.png',
+        qrCodeUrl: 'https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/scanner.png',
         bep20Address: '0x342983ca91ab06a31847282e1a477d4416d0cedb',
     });
 
