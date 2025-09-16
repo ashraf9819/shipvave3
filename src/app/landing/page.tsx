@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetClose, SheetTrigger } from "@/components/ui/sheet";
-import { Ship, Globe, Anchor, Mail, Phone, Menu } from "lucide-react";
+import { Ship, Globe, Anchor, Mail, Phone, Menu, LifeBuoy, TrendingUp, ShieldCheck, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
@@ -170,6 +170,65 @@ export default function LandingPage() {
                   Hassle-free customs clearance with our expert brokerage services to ensure compliance.
                 </CardContent>
               </Card>
+            </div>
+          </div>
+        </section>
+
+        {/* Why Choose Us Section */}
+        <section id="why-choose-us" className="py-20 bg-gray-900">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h3 className="text-3xl font-bold font-headline text-blue-400">Why Choose Us?</h3>
+            <p className="mt-4 max-w-2xl mx-auto text-gray-300">
+              Experience the Shipvave difference. We are committed to providing you with the best service possible.
+            </p>
+            <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-8 text-left">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-gray-800/50 rounded-full text-blue-400">
+                  <LifeBuoy className="h-7 w-7" />
+                </div>
+                <div>
+                  <h4 className="text-lg font-semibold text-white">24/7 Support</h4>
+                  <p className="mt-1 text-gray-400">Our team is available around the clock to assist you with any inquiries or issues.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-gray-800/50 rounded-full text-blue-400">
+                  <TrendingUp className="h-7 w-7" />
+                </div>
+                <div>
+                  <h4 className="text-lg font-semibold text-white">Real-time Tracking</h4>
+                  <p className="mt-1 text-gray-400">Monitor your shipments in real-time with our advanced tracking system.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-gray-800/50 rounded-full text-blue-400">
+                  <ShieldCheck className="h-7 w-7" />
+                </div>
+                <div>
+                  <h4 className="text-lg font-semibold text-white">Secure & Reliable</h4>
+                  <p className="mt-1 text-gray-400">We ensure the safety and security of your cargo from start to finish.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Stats Section */}
+        <section id="stats" className="py-20 bg-gray-800">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+              <div>
+                <h4 className="text-4xl font-bold text-blue-400">150+</h4>
+                <p className="mt-2 text-gray-400">Countries Served</p>
+              </div>
+              <div>
+                <h4 className="text-4xl font-bold text-blue-400">2M+</h4>
+                <p className="mt-2 text-gray-400">Packages Delivered</p>
+              </div>
+              <div>
+                <h4 className="text-4xl font-bold text-blue-400">99.9%</h4>
+                <p className="mt-2 text-gray-400">Customer Satisfaction</p>
+              </div>
             </div>
           </div>
         </section>
