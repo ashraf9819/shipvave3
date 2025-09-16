@@ -30,7 +30,7 @@ export default function DepositQrCodePage() {
     const [qrPreview, setQrPreview] = useState<string>(settings.qrCodeUrl);
 
     // State for container image
-    const [containerImageUrl, setContainerImageUrl] = useState<string>('https://storage.googleapis.com/studioprompt-hosting-apps-pub/3a6e3427-466d-49f9-813c-59e8f668744d.png');
+    const [containerImageUrl, setContainerImageUrl] = useState<string>('https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/adc63ce6-9909-4134-bb11-ff4565ac6353.jpg');
     const [newContainerImageFile, setNewContainerImageFile] = useState<File | null>(null);
     const [containerImagePreview, setContainerImagePreview] = useState<string>(containerImageUrl);
 

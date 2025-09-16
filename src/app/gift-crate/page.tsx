@@ -11,7 +11,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { onValue, ref } from "firebase/database";
 
 const CONTAINER_IMAGE_KEY = 'next-trade-container-image';
-const DEFAULT_CONTAINER_IMAGE = 'https://storage.googleapis.com/studioprompt-hosting-apps-pub/3a6e3427-466d-49f9-813c-59e8f668744d.png';
+const DEFAULT_CONTAINER_IMAGE = 'https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/adc63ce6-9909-4134-bb11-ff4565ac6353.jpg';
 
 interface UserData {
     uid?: string;
