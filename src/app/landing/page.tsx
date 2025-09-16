@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetClose, SheetTrigger } from "@/components/ui/sheet";
-import { Ship, Globe, Anchor, Mail, Phone, Menu, LifeBuoy, TrendingUp, ShieldCheck, Star } from "lucide-react";
+import { Ship, Globe, Anchor, Mail, Phone, Menu, LifeBuoy, TrendingUp, ShieldCheck, Star, Zap, Cog } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
@@ -197,38 +197,47 @@ export default function LandingPage() {
         {/* Why Choose Us Section */}
         <section id="why-choose-us" className="py-20 bg-gray-900">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h3 className="text-3xl font-bold font-headline text-blue-400">Why Choose Us?</h3>
+            <h3 className="text-3xl font-bold font-headline text-blue-400">Why Choose Shipvave?</h3>
             <p className="mt-4 max-w-2xl mx-auto text-gray-300">
-              Experience the Shipvave difference. We are committed to providing you with the best service possible.
+              Experience the Shipvave difference. We are committed to providing you with the best service possible through innovation, reliability, and a customer-centric approach.
             </p>
-            <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-8 text-left">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-gray-800/50 rounded-full text-blue-400">
-                  <LifeBuoy className="h-7 w-7" />
-                </div>
-                <div>
-                  <h4 className="text-lg font-semibold text-white">24/7 Support</h4>
-                  <p className="mt-1 text-gray-400">Our team is available around the clock to assist you with any inquiries or issues.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-gray-800/50 rounded-full text-blue-400">
-                  <TrendingUp className="h-7 w-7" />
-                </div>
-                <div>
-                  <h4 className="text-lg font-semibold text-white">Real-time Tracking</h4>
-                  <p className="mt-1 text-gray-400">Monitor your shipments in real-time with our advanced tracking system.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-gray-800/50 rounded-full text-blue-400">
-                  <ShieldCheck className="h-7 w-7" />
-                </div>
-                <div>
-                  <h4 className="text-lg font-semibold text-white">Secure & Reliable</h4>
-                  <p className="mt-1 text-gray-400">We ensure the safety and security of your cargo from start to finish.</p>
-                </div>
-              </div>
+            <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                <Card className="bg-gray-800/50 border-gray-700 hover:border-blue-400/50 transition-colors">
+                    <CardHeader className="flex flex-row items-center gap-4">
+                        <Globe className="h-8 w-8 text-blue-400" />
+                        <CardTitle className="text-lg text-white">Global Reach</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-gray-400 text-left">
+                        Our extensive network spans across 150+ countries, ensuring your cargo can reach any destination.
+                    </CardContent>
+                </Card>
+                 <Card className="bg-gray-800/50 border-gray-700 hover:border-blue-400/50 transition-colors">
+                    <CardHeader className="flex flex-row items-center gap-4">
+                        <Cog className="h-8 w-8 text-blue-400" />
+                        <CardTitle className="text-lg text-white">Advanced Technology</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-gray-400 text-left">
+                        Leverage our state-of-the-art platform for real-time tracking, analytics, and streamlined management.
+                    </CardContent>
+                </Card>
+                 <Card className="bg-gray-800/50 border-gray-700 hover:border-blue-400/50 transition-colors">
+                    <CardHeader className="flex flex-row items-center gap-4">
+                        <ShieldCheck className="h-8 w-8 text-blue-400" />
+                        <CardTitle className="text-lg text-white">Secure Shipments</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-gray-400 text-left">
+                        We prioritize the safety of your cargo with robust security protocols and comprehensive insurance options.
+                    </CardContent>
+                </Card>
+                 <Card className="bg-gray-800/50 border-gray-700 hover:border-blue-400/50 transition-colors">
+                    <CardHeader className="flex flex-row items-center gap-4">
+                        <Users className="h-8 w-8 text-blue-400" />
+                        <CardTitle className="text-lg text-white">Customer Focus</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-gray-400 text-left">
+                        Our dedicated support team is available 24/7 to provide expert assistance and personalized solutions.
+                    </CardContent>
+                </Card>
             </div>
           </div>
         </section>
