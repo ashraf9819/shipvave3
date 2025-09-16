@@ -121,11 +121,12 @@ export default function LandingPage() {
         </section>
 
         {/* Trusted By Section */}
-        <section className="py-12 bg-gray-900">
+        <section className="py-16 bg-gray-800/50">
           <div className="container mx-auto px-5 sm:px-6 lg:px-8 text-center">
-            <div className="mt-8">
-              <LogoCarousel />
-            </div>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-8">
+                Trusted by the world's leading companies
+            </h3>
+            <LogoCarousel />
           </div>
         </section>
 
@@ -362,3 +363,5 @@ export default function LandingPage() {
     </div>
   );
 }
+
+    
