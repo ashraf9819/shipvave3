@@ -5,7 +5,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <Image 
-        src="https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/Untitled%20design.png"
+        src="https://raw.githubusercontent.com/ashraf9819/shipvave-assets/refs/heads/main/Logo_for_Shipvave.png"
         alt="ShipVave Logo"
         width={40}
         height={40}
