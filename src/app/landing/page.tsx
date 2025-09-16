@@ -150,44 +150,44 @@ export default function LandingPage() {
         </section>
 
         {/* Services Section */}
-        <section id="services" className="py-20 bg-gray-800">
+        <section id="services" className="py-20 bg-gray-800 relative bg-cover bg-center" style={{backgroundImage: "linear-gradient(rgba(31, 41, 55, 0.9), rgba(31, 41, 55, 0.9)), url('https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/cont-bg.jpg')"}} data-ai-hint="shipping containers background">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h3 className="text-3xl font-bold font-headline text-blue-400">Our Services</h3>
+            <h3 className="text-3xl font-bold font-headline text-blue-400">Our Core Services</h3>
             <p className="mt-4 max-w-2xl mx-auto text-gray-300">
-              We offer a comprehensive suite of services designed to meet all your shipping and logistics needs.
+              A comprehensive suite of services designed for modern logistics.
             </p>
             <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
-              <Card className="bg-gray-900/50 border-gray-700 text-left hover:border-blue-400 transition-all transform hover:-translate-y-2">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-3 text-white">
-                    <Globe className="h-6 w-6 text-blue-400" />
-                    Global Container Shipping
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-gray-400">
-                  Full-container-load (FCL) and less-than-container-load (LCL) options to any port worldwide.
+              <Card className="bg-gray-900/50 border-gray-700 text-center hover:border-blue-400 transition-all transform hover:-translate-y-2 backdrop-blur-sm">
+                <CardContent className="p-8">
+                  <div className="p-4 bg-gray-800/50 rounded-full inline-block">
+                    <Globe className="h-10 w-10 text-blue-400" />
+                  </div>
+                  <h4 className="mt-4 text-xl font-semibold text-white">Global Shipping</h4>
+                  <p className="mt-2 text-gray-400">
+                    FCL and LCL options to any port worldwide with transparent tracking.
+                  </p>
                 </CardContent>
               </Card>
-              <Card className="bg-gray-900/50 border-gray-700 text-left hover:border-blue-400 transition-all transform hover:-translate-y-2">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-3 text-white">
-                    <Anchor className="h-6 w-6 text-blue-400" />
-                    Supply Chain Management
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-gray-400">
-                  End-to-end solutions, from warehousing and distribution to last-mile delivery.
+              <Card className="bg-gray-900/50 border-gray-700 text-center hover:border-blue-400 transition-all transform hover:-translate-y-2 backdrop-blur-sm">
+                <CardContent className="p-8">
+                  <div className="p-4 bg-gray-800/50 rounded-full inline-block">
+                    <Anchor className="h-10 w-10 text-blue-400" />
+                  </div>
+                   <h4 className="mt-4 text-xl font-semibold text-white">Supply Chain</h4>
+                  <p className="mt-2 text-gray-400">
+                    End-to-end solutions, from warehousing and distribution to last-mile delivery.
+                  </p>
                 </CardContent>
               </Card>
-               <Card className="bg-gray-900/50 border-gray-700 text-left hover:border-blue-400 transition-all transform hover:-translate-y-2">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-3 text-white">
-                    <Ship className="h-6 w-6 text-blue-400" />
-                    Customs Brokerage
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-gray-400">
-                  Hassle-free customs clearance with our expert brokerage services to ensure compliance.
+               <Card className="bg-gray-900/50 border-gray-700 text-center hover:border-blue-400 transition-all transform hover:-translate-y-2 backdrop-blur-sm">
+                <CardContent className="p-8">
+                   <div className="p-4 bg-gray-800/50 rounded-full inline-block">
+                    <Ship className="h-10 w-10 text-blue-400" />
+                  </div>
+                   <h4 className="mt-4 text-xl font-semibold text-white">Customs Brokerage</h4>
+                  <p className="mt-2 text-gray-400">
+                    Hassle-free customs clearance with our expert brokerage services.
+                  </p>
                 </CardContent>
               </Card>
             </div>
