@@ -30,7 +30,7 @@ export function LogoCarousel() {
         className="absolute inset-0 z-10"
         style={{
           background:
-            'linear-gradient(to right,rgb(17, 24, 39, 0.8) 0%, rgba(31, 41, 55, 0) 10%, rgba(31, 41, 55, 0) 90%,rgb(17, 24, 39, 0.8) 100%)',
+            'linear-gradient(to right,rgb(17, 24, 39) 0%, rgba(31, 41, 55, 0) 10%, rgba(31, 41, 55, 0) 90%,rgb(17, 24, 39) 100%)',
         }}
       />
       <div className="flex animate-scroll hover:pause">
@@ -67,3 +67,5 @@ export function LogoCarousel() {
     </div>
   );
 }
+
+    
