@@ -1,12 +1,16 @@
 import { cn } from '@/lib/utils';
-import { Infinity } from 'lucide-react';
+import Image from 'next/image';
 
 export function Logo({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <div className="p-1.5 bg-primary rounded-lg">
-        <Infinity className="h-6 w-6 text-primary-foreground" />
-      </div>
+      <Image 
+        src="https://raw.githubusercontent.com/ashraf9819/shipvave-assets/main/Untitled%20design.png"
+        alt="ShipVave Logo"
+        width={40}
+        height={40}
+        className="rounded-lg"
+      />
       <h1 className={cn("text-xl font-bold text-foreground whitespace-nowrap", className)}>
         ShipVave
       </h1>
