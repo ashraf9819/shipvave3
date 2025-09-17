@@ -25,12 +25,13 @@
       }
     },
     "walletAddresses": {
-      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
-      "$addressId": {
-         ".read": "root.child('walletAddresses').child($addressId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
-        ".write": "auth != null && (!data.exists() || data.child('userId').val() === auth.uid) || root.child('roles').child(auth.uid).val() === 'admin'",
-        ".delete": "root.child('walletAddresses').child($addressId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'"
-      }
+      "$uid": {
+        "$addressId": {
+          ".read": "$uid === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
+          ".write": "$uid === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'"
+        }
+      },
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'"
     },
     "transfers": {
       ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
