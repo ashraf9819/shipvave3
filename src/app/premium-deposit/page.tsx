@@ -186,13 +186,6 @@ export default function PremiumDepositPage() {
                     description: "Your premium deposit request has been successfully submitted.",
                 });
 
-                const messagesRef = ref(db, 'messages');
-                const newMessage = {
-                    content: `${currentUser.name || 'A user'} just deposited $${usdtAmount} into their Premium Wallet.`,
-                    timestamp: Date.now(),
-                };
-                push(messagesRef, newMessage);
-
                 // Reset form
                 setUsdtAmount('');
                 setTxHash('');

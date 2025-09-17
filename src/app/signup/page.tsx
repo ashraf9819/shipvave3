@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -136,12 +135,6 @@ function SignupForm() {
 
         await set(ref(db, 'users/' + user.uid), newUserProfile);
         
-        const welcomeMessageRef = ref(db, 'messages/' + Date.now());
-        await set(welcomeMessageRef, {
-            id: Date.now(),
-            content: `${fullname} has just joined from ${newUserProfile.country}.`
-        });
-
         toast({ title: "Registration Successful", description: "Your account has been created." });
         router.push('/login');
 

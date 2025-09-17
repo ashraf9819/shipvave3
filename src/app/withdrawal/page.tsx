@@ -1,4 +1,3 @@
-
 "use client";
 
 import { UserLayout } from "@/components/user-layout";
@@ -247,12 +246,6 @@ export default function WithdrawalPage() {
                 description: `Successfully requested withdrawal of $${amount}. Your balance has been updated.`,
             });
             
-            const newMessage = {
-                content: `${userData.name || 'A user'} just requested a withdrawal of $${amount}.`,
-                timestamp: Date.now(),
-            };
-            await push(ref(db, 'messages'), newMessage);
-
             // Reset form fields
             setAmount("");
             setWalletAddress("");

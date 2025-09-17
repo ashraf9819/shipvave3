@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -408,14 +407,6 @@ export default function TransferPage() {
                 title: "Transfer Successful",
                 description: `Successfully transferred $${transferAmount} to ${recipientData.name}.`,
             });
-
-            // Add rotating message
-             const messagesRef = ref(db, 'messages');
-             const newMessage = {
-                 content: `${senderData.name || 'A user'} just transferred $${transferAmount} to another user.`,
-                 timestamp: Date.now(),
-             };
-             push(messagesRef, newMessage);
 
         } catch (error) {
             toast({ variant: 'destructive', title: 'Transfer Failed', description: 'An error occurred during the transfer.' });

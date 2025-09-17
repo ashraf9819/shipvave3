@@ -184,14 +184,7 @@ export default function DepositPage() {
                     title: "Request Submitted",
                     description: "Your deposit request has been successfully submitted.",
                 });
-
-                const messagesRef = ref(db, 'messages');
-                const newMessage = {
-                    content: `${currentUser.name || 'A user'} just deposited $${usdtAmount} into their Invest Wallet.`,
-                    timestamp: Date.now(),
-                };
-                push(messagesRef, newMessage);
-
+                
                 // Reset form
                 setUsdtAmount('');
                 setTxHash('');
