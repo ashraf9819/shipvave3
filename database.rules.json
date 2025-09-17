@@ -10,7 +10,7 @@
     },
     "deposits": {
       ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
-      ".write": true, // Users can create deposits
+      ".write": true,
       "$depositId": {
         ".read": "root.child('deposits').child($depositId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
         ".write": "root.child('roles').child(auth.uid).val() === 'admin'"
@@ -18,7 +18,7 @@
     },
     "withdrawals": {
       ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
-      ".write": true, // Users can create withdrawals
+      ".write": true,
       "$withdrawalId": {
         ".read": "root.child('withdrawals').child($withdrawalId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
         ".write": "root.child('roles').child(auth.uid).val() === 'admin'"
@@ -34,7 +34,7 @@
     },
     "transfers": {
       ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
-      ".write": true, // Users can create transfers
+      ".write": true,
       "$transferId": {
         ".read": "root.child('transfers').child($transferId).child('fromUserId').val() === auth.uid || root.child('transfers').child($transferId).child('toUserId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'"
       }
