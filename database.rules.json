@@ -1,0 +1,47 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "$uid === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
+        ".write": "$uid === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'"
+      },
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
+      ".write": "root.child('roles').child(auth.uid).val() === 'admin'"
+    },
+    "deposits": {
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
+      ".write": true, // Users can create deposits
+      "$depositId": {
+        ".read": "root.child('deposits').child($depositId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
+        ".write": "root.child('roles').child(auth.uid).val() === 'admin'"
+      }
+    },
+    "withdrawals": {
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
+      ".write": true, // Users can create withdrawals
+      "$withdrawalId": {
+        ".read": "root.child('withdrawals').child($withdrawalId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
+        ".write": "root.child('roles').child(auth.uid).val() === 'admin'"
+      }
+    },
+    "walletAddresses": {
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
+      "$addressId": {
+         ".read": "root.child('walletAddresses').child($addressId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'",
+        ".write": "auth != null && (!data.exists() || data.child('userId').val() === auth.uid) || root.child('roles').child(auth.uid).val() === 'admin'",
+        ".delete": "root.child('walletAddresses').child($addressId).child('userId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'"
+      }
+    },
+    "transfers": {
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
+      ".write": true, // Users can create transfers
+      "$transferId": {
+        ".read": "root.child('transfers').child($transferId).child('fromUserId').val() === auth.uid || root.child('transfers').child($transferId).child('toUserId').val() === auth.uid || root.child('roles').child(auth.uid).val() === 'admin'"
+      }
+    },
+    "roles": {
+      ".read": "root.child('roles').child(auth.uid).val() === 'admin'",
+      ".write": "root.child('roles').child(auth.uid).val() === 'admin'"
+    }
+  }
+}
