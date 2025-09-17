@@ -265,31 +265,6 @@ export default function DashboardPage() {
               </div>
             </CardContent>
         </Card>
-        
-        <Card className="bg-card/80 backdrop-blur-sm shadow-xl rounded-2xl border-border">
-            <CardHeader className="text-center">
-                <CardTitle className="text-lg md:text-xl font-semibold uppercase tracking-wider text-muted-foreground">
-                   Trusted Worldwide
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-                <div className="flex flex-col items-center gap-2">
-                    <Users className="h-10 w-10 text-primary/80 mb-2"/>
-                    <p className="text-2xl lg:text-3xl font-bold text-primary">100M+</p>
-                    <p className="text-sm font-medium text-muted-foreground">ACTIVE USERS</p>
-                </div>
-                <div className="flex flex-col items-center gap-2">
-                    <Briefcase className="h-10 w-10 text-primary/80 mb-2"/>
-                    <p className="text-2xl lg:text-3xl font-bold text-primary">250K+</p>
-                    <p className="text-sm font-medium text-muted-foreground">POWERED BUSINESSES</p>
-                </div>
-                <div className="flex flex-col items-center gap-2">
-                    <Heart className="h-10 w-10 text-primary/80 mb-2"/>
-                    <p className="text-2xl lg:text-3xl font-bold text-primary">500M+</p>
-                    <p className="text-sm font-medium text-muted-foreground">SATISFIED CUSTOMERS</p>
-                </div>
-            </CardContent>
-        </Card>
       </div>
     </UserLayout>
   );
